@@ -186,17 +186,21 @@ O instalador final (`.exe`) inclui o frontend Electron, o backend Python empacot
    ```
 
 3. **Compile o backend para um único executável**:
-   - O projeto já possui o arquivo `backend/__main__.py` que serve como ponto de entrada.
-   - Execute o comando abaixo **dentro da pasta `backend`** (ou ajuste o caminho):
+   - O projeto **versiona** o arquivo `backend/backend.spec` (PyInstaller), que já aponta para `backend/__main__.py`. Ele **não** declara `datas`: a API é JSON pura — não existem pastas `templates/` nem `static/` neste backend.
+   - Execute o comando abaixo **dentro da pasta `backend`**:
      ```bash
      cd backend
-     pyinstaller --onefile --name backend --add-data "templates;templates" --add-data "static;static" __main__.py
+     ..\venv\Scripts\python.exe -m PyInstaller --noconfirm backend.spec
      ```
-   - Após a conclusão, o executável `backend.exe` estará em `backend/dist/`.
-   - **Importante**: Se o backend utilizar outras pastas (como `templates` ou `static`), inclua‑as com `--add-data`. Caso contrário, remova esses argumentos.
+   - Após a conclusão, o executável estará em `backend/dist/backend.exe` (~167 MB — ignorado pelo Git).
    - Volte para a raiz do projeto:
      ```bash
      cd ..
+     ```
+   - **Validação rápida** (opcional, sem ocupar a porta do dev):
+     ```bash
+     set PORT=5001 && backend\dist\backend.exe
+     # em outro terminal: curl http://127.0.0.1:5001/api/health
      ```
 
 4. **Instale as dependências de build do Electron** (se ainda não estiverem no `devDependencies`):
@@ -223,7 +227,7 @@ O instalador final (`.exe`) inclui o frontend Electron, o backend Python empacot
 
 ### Solução de problemas comuns
 
-- **Erro ao compilar o backend com PyInstaller**: Algumas bibliotecas (como `pikepdf`, `cryptography`, `pywin32`) podem precisar de `--hidden-import` ou hooks. Se ocorrer erro, adicione os imports necessários manualmente ou instale os pacotes `pyinstaller-hooks-contrib`.
+- **Erro ao compilar o backend com PyInstaller**: nas dependências atuais (pikepdf, cryptography, PyMuPDF, pdf2docx...) o build **compila limpo**, sem `--hidden-import`. Se você adicionar dependências novas e o exe falhar ao iniciar, adicione os imports em `backend/backend.spec` (`hiddenimports`) ou instale `pyinstaller-hooks-contrib`.
 - **O instalador não inicia o backend**: Verifique se o `backend.exe` foi copiado para `resources/` dentro do app instalado. O caminho usado em `frontend/main.ts` (`process.resourcesPath`) deve apontar para o local correto.
 - **OCR diz que o Tesseract não foi encontrado**: no app instalado a pasta `resources/tesseract/` deveria existir (instalação incompleta — refaça o build); em desenvolvimento rode `npm run build:tesseract`. Quem já tem o Tesseract instalado no sistema continua funcionando como alternativa.
 - **`build:tesseract` falha com "7-Zip nao encontrado"**: instale o 7‑Zip ou defina `SEVEN_ZIP` apontando para o `7z.exe`. (O instalador do Tesseract pediria elevação de administrador; extrair com 7‑Zip evita isso.)

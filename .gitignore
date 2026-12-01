@@ -10,6 +10,9 @@ __pycache__/
 *.egg-info/
 /dist/
 build/
+# Artefatos do PyInstaller (backend.exe tem166MB — nunca versionar)
+/backend/build/
+/backend/dist/
 
 # Node
 node_modules/
