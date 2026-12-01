@@ -37,7 +37,7 @@ export class PDFOcrFeature extends Feature {
             <div class="card mb-4">
                 <div class="card-body">
                     <h5 class="card-title section-title">Opções</h5>
-                    <div class="grid grid-cols-12 gap-3">
+                    <div class="grid grid-cols-12 gap-2">
                         <div class="col-span-4">
                             <label class="form-label text-sm text-zinc-600">Idioma</label>
                             <select id="ocr-idioma" class="form-select">

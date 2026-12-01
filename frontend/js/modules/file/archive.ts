@@ -85,7 +85,7 @@ export class ArchiveFeature extends Feature {
                                 <input type="text" id="include-patterns" class="form-control" placeholder="Separados por vírgula">
                             </div>
                         </div>
-                        <div class="grid grid-cols-12 gap-2 mt-2">
+                        <div class="grid grid-cols-12 gap-4 mt-2">
                             <div class="md:col-span-6">
                                 <label class="form-label">Padrões de exclusão (ex: *.tmp,*.log)</label>
                                 <input type="text" id="exclude-patterns" class="form-control" placeholder="Separados por vírgula">

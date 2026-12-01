@@ -76,7 +76,7 @@ export class PDFConvertToImageFeature extends Feature {
                             </div>
                         </div>
                         <!-- Modo de redimensionamento -->
-                        <div class="grid grid-cols-12 gap-2 mt-2">
+                        <div class="grid grid-cols-12 gap-4 mt-2">
                             <div class="md:col-span-4 flex items-end">
                                 <div class="form-check">
                                     <input class="form-check-input" type="checkbox" id="combine-images" checked>
@@ -108,7 +108,7 @@ export class PDFConvertToImageFeature extends Feature {
                         </div>
                         <div class="mt-2">
                             <label class="form-label">Nome dos arquivos</label>
-                            <div class="grid grid-cols-12 gap-2">
+                            <div class="grid grid-cols-12 gap-4">
                                 <div class="md:col-span-6">
                                     <div class="form-check">
                                         <input class="form-check-input" type="radio" name="naming-mode" id="naming-original" value="original" checked>

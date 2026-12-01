@@ -170,7 +170,7 @@ export class HomePage extends Feature {
         if (lista.length === 0) return '';
         return `
             <div>
-                <div class="mb-3">
+                <div class="mb-4">
                     <h2 class="text-lg font-semibold text-zinc-900">Atividades Recentes</h2>
                     <p class="text-sm text-zinc-500">Últimas operações executadas</p>
                 </div>

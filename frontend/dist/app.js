@@ -1541,7 +1541,7 @@ var ArchiveFeature = class extends Feature {
                                 <input type="text" id="include-patterns" class="form-control" placeholder="Separados por v\xEDrgula">
                             </div>
                         </div>
-                        <div class="grid grid-cols-12 gap-2 mt-2">
+                        <div class="grid grid-cols-12 gap-4 mt-2">
                             <div class="md:col-span-6">
                                 <label class="form-label">Padr\xF5es de exclus\xE3o (ex: *.tmp,*.log)</label>
                                 <input type="text" id="exclude-patterns" class="form-control" placeholder="Separados por v\xEDrgula">
@@ -1778,7 +1778,7 @@ var AttributesFeature = class extends Feature {
             <div class="card mb-4">
                 <div class="card-body">
                     <h5 class="card-title section-title">Datas</h5>
-                    <div class="grid grid-cols-12 gap-4">
+                    <div class="grid grid-cols-12 gap-2">
                         <div class="md:col-span-6">
                             <label class="form-label">Data de modifica\xE7\xE3o</label>
                             <input type="datetime-local" id="attr-modification-date" class="form-control">
@@ -1889,7 +1889,7 @@ var CollectFeature = class extends Feature {
             <div class="card mb-4">
                 <div class="card-body">
                     <h5 class="card-title section-title">Op\xE7\xF5es</h5>
-                    <div class="grid grid-cols-12 gap-2">
+                    <div class="grid grid-cols-12 gap-4">
                         <div class="md:col-span-4">
                             <div class="form-check"><input class="form-check-input" type="checkbox" id="recursive" checked> <label class="form-check-label">Recursivo (incluir subpastas)</label></div>
                             <div class="form-check"><input class="form-check-input" type="checkbox" id="copy-files"> <label class="form-check-label">Copiar (manter arquivos originais)</label></div>
@@ -3481,7 +3481,7 @@ var PDFAddPageNumbersFeature = class extends Feature {
                     <div class="card mb-4">
                         <div class="card-body">
                             <h5 class="card-title section-title">Estilo</h5>
-                            <div class="grid grid-cols-12 gap-2">
+                            <div class="grid grid-cols-12 gap-4">
                                 <div class="col-span-6">
                                     <label class="form-label">Cor do n\xFAmero</label>
                                     <input type="color" id="pn-color" class="form-control" value="#000000">
@@ -3754,7 +3754,7 @@ var PDFCompressFeature = class extends Feature {
             <div class="card mb-4">
                 <div class="card-body">
                     <h5 class="card-title section-title">N\xEDvel de compress\xE3o</h5>
-                    <div class="grid grid-cols-12 gap-2">
+                    <div class="grid grid-cols-12 gap-4">
                         ${this.compressionLevels.map((lvl) => `
                             <div class="md:col-span-4">
                                 <div class="form-check">
@@ -3980,7 +3980,7 @@ var PDFConvertToImageFeature = class extends Feature {
                             </div>
                         </div>
                         <!-- Modo de redimensionamento -->
-                        <div class="grid grid-cols-12 gap-2 mt-2">
+                        <div class="grid grid-cols-12 gap-4 mt-2">
                             <div class="md:col-span-4 flex items-end">
                                 <div class="form-check">
                                     <input class="form-check-input" type="checkbox" id="combine-images" checked>
@@ -4012,7 +4012,7 @@ var PDFConvertToImageFeature = class extends Feature {
                         </div>
                         <div class="mt-2">
                             <label class="form-label">Nome dos arquivos</label>
-                            <div class="grid grid-cols-12 gap-2">
+                            <div class="grid grid-cols-12 gap-4">
                                 <div class="md:col-span-6">
                                     <div class="form-check">
                                         <input class="form-check-input" type="radio" name="naming-mode" id="naming-original" value="original" checked>
@@ -5004,7 +5004,7 @@ var PDFMergeBySizeFeature = class extends Feature {
             <div class="card mb-4">
                 <div class="card-body">
                     <h5 class="card-title section-title">Configura\xE7\xF5es</h5>
-                    <div class="grid grid-cols-12 gap-2">
+                    <div class="grid grid-cols-12 gap-4">
                         <div class="md:col-span-6">
                             <label class="form-label">Tamanho m\xE1ximo (MB)</label>
                             <input type="number" id="pdf-merge-size-max" class="form-control" value="50" min="1" step="0.5">
@@ -5127,7 +5127,7 @@ var PDFOcrFeature = class extends Feature {
             <div class="card mb-4">
                 <div class="card-body">
                     <h5 class="card-title section-title">Op\xE7\xF5es</h5>
-                    <div class="grid grid-cols-12 gap-3">
+                    <div class="grid grid-cols-12 gap-2">
                         <div class="col-span-4">
                             <label class="form-label text-sm text-zinc-600">Idioma</label>
                             <select id="ocr-idioma" class="form-select">
@@ -6786,7 +6786,7 @@ var FilePathFeature = class extends Feature {
                                     <input type="color" id="fp-color" class="form-control" value="#000000">
                                 </div>
                             </div>
-                            <div class="grid grid-cols-12 gap-2 mt-2">
+                            <div class="grid grid-cols-12 gap-4 mt-2">
                                 <div class="md:col-span-6">
                                     <div class="form-check">
                                         <input class="form-check-input" type="checkbox" id="fp-bold">
@@ -7484,7 +7484,7 @@ var HomePage = class extends Feature {
     if (lista.length === 0) return "";
     return `
             <div>
-                <div class="mb-3">
+                <div class="mb-4">
                     <h2 class="text-lg font-semibold text-zinc-900">Atividades Recentes</h2>
                     <p class="text-sm text-zinc-500">\xDAltimas opera\xE7\xF5es executadas</p>
                 </div>

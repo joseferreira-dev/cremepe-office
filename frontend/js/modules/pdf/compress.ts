@@ -33,7 +33,7 @@ export class PDFCompressFeature extends Feature {
             <div class="card mb-4">
                 <div class="card-body">
                     <h5 class="card-title section-title">Nível de compressão</h5>
-                    <div class="grid grid-cols-12 gap-2">
+                    <div class="grid grid-cols-12 gap-4">
                         ${this.compressionLevels.map((lvl: any) => `
                             <div class="md:col-span-4">
                                 <div class="form-check">

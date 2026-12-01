@@ -41,7 +41,7 @@ export class PDFMergeBySizeFeature extends Feature {
             <div class="card mb-4">
                 <div class="card-body">
                     <h5 class="card-title section-title">Configurações</h5>
-                    <div class="grid grid-cols-12 gap-2">
+                    <div class="grid grid-cols-12 gap-4">
                         <div class="md:col-span-6">
                             <label class="form-label">Tamanho máximo (MB)</label>
                             <input type="number" id="pdf-merge-size-max" class="form-control" value="50" min="1" step="0.5">

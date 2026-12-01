@@ -81,7 +81,7 @@ export class FilePathFeature extends Feature {
                                     <input type="color" id="fp-color" class="form-control" value="#000000">
                                 </div>
                             </div>
-                            <div class="grid grid-cols-12 gap-2 mt-2">
+                            <div class="grid grid-cols-12 gap-4 mt-2">
                                 <div class="md:col-span-6">
                                     <div class="form-check">
                                         <input class="form-check-input" type="checkbox" id="fp-bold">

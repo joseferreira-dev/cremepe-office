@@ -44,7 +44,7 @@ export class CollectFeature extends Feature {
             <div class="card mb-4">
                 <div class="card-body">
                     <h5 class="card-title section-title">Opções</h5>
-                    <div class="grid grid-cols-12 gap-2">
+                    <div class="grid grid-cols-12 gap-4">
                         <div class="md:col-span-4">
                             <div class="form-check"><input class="form-check-input" type="checkbox" id="recursive" checked> <label class="form-check-label">Recursivo (incluir subpastas)</label></div>
                             <div class="form-check"><input class="form-check-input" type="checkbox" id="copy-files"> <label class="form-check-label">Copiar (manter arquivos originais)</label></div>

@@ -67,7 +67,7 @@ export class AttributesFeature extends Feature {
             <div class="card mb-4">
                 <div class="card-body">
                     <h5 class="card-title section-title">Datas</h5>
-                    <div class="grid grid-cols-12 gap-4">
+                    <div class="grid grid-cols-12 gap-2">
                         <div class="md:col-span-6">
                             <label class="form-label">Data de modificação</label>
                             <input type="datetime-local" id="attr-modification-date" class="form-control">

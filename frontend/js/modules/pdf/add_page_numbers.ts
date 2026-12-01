@@ -53,7 +53,7 @@ export class PDFAddPageNumbersFeature extends Feature {
                     <div class="card mb-4">
                         <div class="card-body">
                             <h5 class="card-title section-title">Estilo</h5>
-                            <div class="grid grid-cols-12 gap-2">
+                            <div class="grid grid-cols-12 gap-4">
                                 <div class="col-span-6">
                                     <label class="form-label">Cor do número</label>
                                     <input type="color" id="pn-color" class="form-control" value="#000000">
