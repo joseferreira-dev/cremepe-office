@@ -8,6 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
+const net = require('net');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Store isolado a cada execução: exercita o caminho de primeira
@@ -16,15 +17,40 @@ const USER_DATA_DIR = path.join(os.tmpdir(), 'cremepe-smoke-userdata');
 // Screenshots por página para inspeção visual
 const SHOT_DIR = path.join(os.tmpdir(), 'cremepe-shots');
 
-function getJson(url) {
+/**
+ * Escolhe uma porta LIVRE para o CDP do smoke.
+ *
+ * A9222 fixa era frágil: um socket orfão (PID morto, kernel segurando o
+ * socket) a bloqueava para sempre e o electron do smoke nascia SEM CDP —
+ * o teste então travava. Escolher em runtime elimina a dependência.
+ */
+function portaLivre() {
     return new Promise((resolve, reject) => {
-        http.get(url, (r) => {
+        const srv = net.createServer();
+        srv.on('error', reject);
+        srv.listen(0, '127.0.0.1', () => {
+            const porta = srv.address().port;
+            srv.close(() => resolve(porta));
+        });
+    });
+}
+
+function getJson(url, timeoutMs = 5000) {
+    return new Promise((resolve, reject) => {
+        const req = http.get(url, (r) => {
             let d = '';
             r.on('data', (c) => (d += c));
             r.on('end', () => {
                 try { resolve(JSON.parse(d)); } catch (e) { reject(e); }
             });
-        }).on('error', reject);
+        });
+        req.on('error', reject);
+        // SEM isto o smoke trava PARA SEMPRE se o CDP aceitar a conexao
+        // e nunca responder (observado:19 min de gelo numa run em que
+        // dois electrons disputavam a porta9222).
+        req.setTimeout(timeoutMs, () => {
+            req.destroy(new Error(`timeout de ${timeoutMs}ms em ${url}`));
+        });
     });
 }
 
@@ -51,6 +77,12 @@ async function waitForHealth(timeoutMs) {
 function cleanup() {
     try { spawnSync('taskkill', ['/F', '/IM', 'electron.exe', '/T'], { stdio: 'ignore' }); } catch (e) { /* */ }
     try { spawnSync('taskkill', ['/F', '/IM', 'python.exe', '/T'], { stdio: 'ignore' }); } catch (e) { /* */ }
+    // NOTA: nao adianta "matar por porta" (netstat + taskkill /PID) — ja
+    // observamos um socket ORFÃO na9222 cujo PID nao existe em lugar
+    // nenhum (nem Get-Process, nem CIM, nem taskkill): o kernel segura o
+    // socket do processo morto e nada o libera. Por isso o CDP do smoke
+    // usa uma porta LIVRE escolhida em runtime (ver portaLivre()), em
+    // vez da9222 fixa.
 }
 
 (async () => {
@@ -60,6 +92,12 @@ function cleanup() {
     const MIN_PDF_B64 = 'JVBERi0xLjMKJZOMi54gUmVwb3J0TGFiIEdlbmVyYXRlZCBQREYgZG9jdW1lbnQgKG9wZW5zb3VyY2UpCjEgMCBvYmoKPDwKL0YxIDIgMCBSCj4+CmVuZG9iagoyIDAgb2JqCjw8Ci9CYXNlRm9udCAvSGVsdmV0aWNhIC9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nIC9OYW1lIC9GMSAvU3VidHlwZSAvVHlwZTEgL1R5cGUgL0ZvbnQKPj4KZW5kb2JqCjMgMCBvYmoKPDwKL0NvbnRlbnRzIDcgMCBSIC9NZWRpYUJveCBbIDAgMCA1OTUuMjc1NiA4NDEuODg5OCBdIC9QYXJlbnQgNiAwIFIgL1Jlc291cmNlcyA8PAovRm9udCAxIDAgUiAvUHJvY1NldCBbIC9QREYgL1RleHQgL0ltYWdlQiAvSW1hZ2VDIC9JbWFnZUkgXQo+PiAvUm90YXRlIDAgL1RyYW5zIDw8Cgo+PiAKICAvVHlwZSAvUGFnZQo+PgplbmRvYmoKNCAwIG9iago8PAovUGFnZU1vZGUgL1VzZU5vbmUgL1BhZ2VzIDYgMCBSIC9UeXBlIC9DYXRhbG9nCj4+CmVuZG9iago1IDAgb2JqCjw8Ci9BdXRob3IgKGFub255bW91cykgL0NyZWF0aW9uRGF0ZSAoRDoyMDI2MTExNjA5MzE0NC0wMycwMCcpIC9DcmVhdG9yIChhbm9ueW1vdXMpIC9LZXl3b3JkcyAoKSAvTW9kRGF0ZSAoRDoyMDI2MTExNjA5MzE0NC0wMycwMCcpIC9Qcm9kdWNlciAoUmVwb3J0TGFiIFBERiBMaWJyYXJ5IC0gXChvcGVuc291cmNlXCkpIAogIC9TdWJqZWN0ICh1bnNwZWNpZmllZCkgL1RpdGxlICh1bnNpdGxlZCkgL1RyYXBwZWQgL0ZhbHNlCj4+CmVuZG9iago2IDAgb2JqCjw8Ci9Db3VudCAxIC9LaWRzIFsgMyAwIFIgXSAvVHlwZSAvUGFnZXMKPj4KZW5kb2JqCjcgMCBvYmoKPDwKL0ZpbHRlciBbIC9BU0NJSTg1RGVjb2RlIC9GbGF0ZURlY29kZSBdIC9MZW5ndGggMTAxCj4+CnN0cmVhbQpHYXBBLlltUSIoKGtwQU5WdGU4SC4iO2lhS3BpcUspaStyUyZFcyEpN0VfKlppR2RGXlkpcFQ1KXM1UClLZEVDRTlnZEAkTjlILFRUdXUiXGxcNC1eJCFoNG4tYzYmSV4oUFN+PmVuZHN0cmVhbQplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDYxIDAwMDAwIG4gCjAwMDAwMDAwOTIgMDAwMDAgbiAKMDAwMDAwMDE5OSAwMDAwMCBuIAowMDAwMDAwNDAyIDAwMDAwIG4gCjAwMDAwMDA0NzAgMDAwMDAgbiAKMDAwMDAwMDczMSAwMDAwMCBuIAowMDAwMDAwNzkwIDAwMDAwIG4gCnRyYWlsZXIKPDwKL0lEIApbPDA1MjczZTIyYzY2Njk3ODBhMTk0MzRkYmJjNDliZTQ1PjwwNTI3M2UyMmM2NjY5NzgwYTE5NDM0ZGJiYzQ5YmU0NT5dCiUgUmVwb3J0TGFiIGdlbmVyYXRlZCBQREYgZG9jdW1lbnQgLS0gZGlnZXN0IChvcGVuc291cmNlKQoKL0luZm8gNSAwIFIKL1Jvb3QgNCAwIFIKL1NpemUgOAo+PgpzdGFydHhyZWYKOTgxCiUlRU9GCg==';
     let exitCode = 1;
 
+    // Limpa o ambiente ANTES de nascer. Antes o cleanup() rodava so no
+    // finally — tarde demais: um electron (ou o app instalado) segurando
+    // a9222 fazia o CDP do smoke nascer quebrado e o teste travava
+    // (observado:19 min de gelo).
+    cleanup();
+
     const env = { ...process.env };
     // Sem patch de PATH de propósito: o main.js precisa resolver o
     // python do venv sozinho (cenario real do `npm run dev`).
@@ -67,8 +105,13 @@ function cleanup() {
     // PDF válido para o fluxo da feature "Validar PDF"
     const VALID_PDF = path.join(os.tmpdir(), 'cremepe-smoke-valid.pdf');
     fs.writeFileSync(VALID_PDF, Buffer.from(MIN_PDF_B64, 'base64'));
+
+    // Porta do CDP escolhida em runtime (ver portaLivre): a9222 fixa
+    // podia estar bloqueada por um socket orfao e o teste travava.
+    const PORTA_CDP = await portaLivre();
+
     const proc = spawn('node_modules\\.bin\\electron.cmd', [
-        '--remote-debugging-port=9222',
+        `--remote-debugging-port=${PORTA_CDP}`,
         '--remote-allow-origins=*',
         `--user-data-dir=${USER_DATA_DIR}`,
         // A conversao de <i data-lucide> para <svg> roda dentro de
@@ -97,7 +140,7 @@ function cleanup() {
         for (let i = 0; i < 30 && !target; i++) {
             await sleep(1000);
             try {
-                const list = await getJson('http://127.0.0.1:9222/json/list');
+                const list = await getJson(`http://127.0.0.1:${PORTA_CDP}/json/list`);
                 target = list.find((t) => t.type === 'page' && t.url.includes('index.html')) || list.find((t) => t.type === 'page');
                 if (!target && list.length) lastCdpErr = 'sem target page: ' + list.map((t) => t.type + ':' + t.url).join(', ');
             } catch (e) { lastCdpErr = e.message; }
@@ -114,12 +157,13 @@ function cleanup() {
             ws.onerror = () => { clearTimeout(t); rej(new Error('ws falhou')); };
         });
 
-        // Fase de arranque: logo apos um `build:ts`, o Defender/cache
-        // le o bundle recem-escrito e o renderer demora para responder
-        // ao Runtime.evaluate (observado:3 travamentos seguidos, todos
-        // no1o smoke apos build; os seguintes passavam).90s cobre a
-        // leitura fria; depois disso tudo e rapido e volta a30s.
-        let timeoutMs = 90000;
+        // Fase de arranque: logo apos um `build:ts`/`build:css` (o gate
+        // roda os dois logo antes do smoke) o Defender/cache le os
+        // arquivos recem-escritos e o renderer demora para responder ao
+        // Runtime.evaluate. Observado:3 travamentos, todos logo apos
+        // build; runs manuais sem build passavam.240s cobre a leitura
+        // fria; depois disso tudo e rapido e volta a30s.
+        let timeoutMs = 240000;
 
         let msgId = 0;
         const pending = new Map();

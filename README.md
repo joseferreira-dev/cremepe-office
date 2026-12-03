@@ -148,6 +148,34 @@ gerado é versionado; rode `build:css` após alterar classes ou
 templates. Ícones são Lucide via `data-lucide` (convertidos em SVG a
 cada render por um `MutationObserver`).
 
+### Gate único — rode antes de commitar
+
+```bash
+npm run gate
+```
+
+Roda as **8 etapas em ordem, parando no primeiro erro** (~2 min):
+
+| # | Etapa | O que faz |
+|---|---|---|
+| 1 | `typecheck` | `npx tsc --noEmit` |
+| 2 | `lint` | `npx eslint frontend/**/*.ts` |
+| 3 | `build:ts` | esbuild → `frontend/dist/` |
+| 4 | `build:css` | tailwind → `frontend/css/tailwind.css` |
+| 5 | `check:classes` | toda classe de template existe no CSS |
+| 6 | `smoke (UI)` | Electron real via CDP (`scripts/smoke_nav.js`) |
+| 7 | `pytest` | suíte do backend |
+| 8 | `audit funcional` | `scripts/audit_functional.py` — reporta o **48/48** |
+
+O `scripts/audit_functional.py` exercita **todas** as funcionalidades da
+API com dados reais (fixtures próprias + validação do efeito no disco).
+Ele derivava de um caminho absoluto hardcoded — hoje usa
+`Path(__file__).resolve().parent.parent`, então roda de qualquer clone.
+
+> **Nota:** o smoke escolhe uma porta de debug **livre** em runtime. Uma
+> porta fixa era frágil: já observamos um socket órfão (PID inexistente,
+> segurado pelo kernel) que impedia o Electron de nascer com CDP.
+
 ### Logs
 
 O backend grava `backend.log` (com rotação) no diretório definido por

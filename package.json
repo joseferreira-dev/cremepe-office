@@ -9,6 +9,7 @@
         "dev": "npm run build:ts && concurrently \"npm run watch:ts\" \"npm run start-backend\" \"npm run electron\"",
         "lint": "eslint \"frontend/**/*.ts\"",
         "typecheck": "tsc --noEmit",
+        "gate": "node scripts/gate.js",
         "build:ts": "node scripts/build-ts.js",
         "watch:ts": "node scripts/build-ts.js --watch",
         "build:css": "tailwindcss -i frontend/css/input.css -o frontend/css/tailwind.css --minify",
