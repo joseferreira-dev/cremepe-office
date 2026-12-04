@@ -69,8 +69,9 @@ class PDFController:
     def convert_pdf_to_images(self, pdf_paths, output_dir, pages_selection='all', image_format='png', prefix=''):
         return convert_pdf_to_images(pdf_paths, output_dir, pages_selection, image_format, prefix)
 
-    def compress(self, input_path, output_path, compression_level='medium', 
-                    jpeg_quality=85, remove_metadata=False, downscale_images=True):
+    def compress(self, input_path, output_path, compression_level='medium',
+                    jpeg_quality=90, remove_metadata=False,
+                    downscale_images=False):
         return compress(input_path, output_path, compression_level, jpeg_quality, remove_metadata, downscale_images)
 
     def validate(self, pdf_path):

@@ -188,12 +188,14 @@ def compress(data):
     if compression_level not in ('low', 'medium', 'high'):
         return jsonify({"error": "Nível de compressão inválido. Use 'low', 'medium' ou 'high'"}), 400
 
-    jpeg_quality = int(data.get('jpeg_quality', 85))
+    jpeg_quality = int(data.get('jpeg_quality', 90))
     if jpeg_quality < 1 or jpeg_quality > 100:
         return jsonify({"error": "Qualidade JPEG deve estar entre 1 e 100"}), 400
 
     remove_metadata = data.get('remove_metadata', False)
-    downscale_images = data.get('downscale_images', True)
+    # PADRAO preserva a RESOLUCAO das imagens: redimensionar e opt-in
+    # (destruir pixels e o que o usuario percebe como perda de qualidade)
+    downscale_images = data.get('downscale_images', False)
 
     result = controller.compress(
         input_path=data['input_path'],

@@ -1427,13 +1427,31 @@ def _display_size_inches(input_path: Path) -> dict:
     return sizes
 
 
+def _e_jpeg(img_obj) -> bool:
+    """True se a imagem está armazenada como JPEG (DCTDecode).
+
+    No modo padrão só reaproveitamos JPEG: re-encodar o mesmo codec não
+    introduz nenhum tipo novo de artefato, ao contrário de virar JPEG a
+    partir de PNG/Flate (anelamento nas bordas do texto).
+    """
+    try:
+        filtro = img_obj.get('/Filter')
+    except Exception:
+        return False
+    if filtro is None:
+        return False
+    if isinstance(filtro, pikepdf.Array):
+        return any(str(f) == '/DCTDecode' for f in filtro)
+    return str(filtro) == '/DCTDecode'
+
+
 def compress(
     input_path: str,
     output_path: str,
     compression_level: str = 'medium',
-    jpeg_quality: int = 85,
+    jpeg_quality: int = 90,
     remove_metadata: bool = False,
-    downscale_images: bool = True
+    downscale_images: bool = False
 ) -> dict:
     input_path = Path(input_path).resolve()
     if not input_path.exists():
@@ -1447,18 +1465,21 @@ def compress(
         output_path = input_path.parent / f"{input_path.stem}_compressed{input_path.suffix}"
 
     level_config = {
+        # dpi_target só age com "Redimensionar imagens" ligado. Os
+        # valores são pisos perceptuais (antes: 150/100/72 — a100 o
+        # default destruía a imagem; medido, PSNR cai para 25 dB).
         'low': {
-            'dpi_target': 150,
+            'dpi_target': 300,
             'compress_streams': True,
             'object_stream_mode': pikepdf.ObjectStreamMode.disable,
         },
         'medium': {
-            'dpi_target': 100,
+            'dpi_target': 220,
             'compress_streams': True,
             'object_stream_mode': pikepdf.ObjectStreamMode.preserve,
         },
         'high': {
-            'dpi_target': 72,
+            'dpi_target': 150,
             'compress_streams': True,
             'object_stream_mode': pikepdf.ObjectStreamMode.generate,
         }
@@ -1478,36 +1499,75 @@ def compress(
                 del pdf.Root.Metadata
 
         skipped_images = 0
+        mantidas = 0
 
-        if downscale_images and dpi_target:
-            # mapa xref -> tamanho exibido (DPI efetivo por imagem)
-            display_inches = _display_size_inches(input_path)
-            # Fallback MuPDF: o pikepdf nao decodifica JBIG2/DeviceN e o
-            # MuPDF embute o jbig2dec — doc aberto uma vez, fechado apos
-            # o loop (antes do save).
-            fitz_cache = {'doc': None, 'tried': False}
-            # Lista primeiro: as trocas de imagem nao podem acontecer
-            # durante a iteracao das paginas/imagens.
-            targets = []
-            for page in pdf.pages:
-                for name in page.get_images().keys():
-                    targets.append((page, name))
-            for i, (page, name) in enumerate(targets, 1):
-                report_progress(i, len(targets), 'Reamostrando imagens')
-                img_obj = None
+        # A reencodagem JPEG roda MESMO quando não se redimensiona: é
+        # ela que dá ganho real quando a fonte já é JPEG de qualidade
+        # alta. O que NUNCA acontece no padrão é reduzir a RESOLUÇÃO
+        # (downscale_images=False) — destruir pixels é justamente o que
+        # o usuário percebe como perda de qualidade nas imagens.
+        display_inches = (_display_size_inches(input_path)
+                          if (downscale_images and dpi_target) else {})
+        # Fallback MuPDF: o pikepdf nao decodifica JBIG2/DeviceN e o
+        # MuPDF embute o jbig2dec — doc aberto uma vez, fechado apos
+        # o loop (antes do save).
+        fitz_cache = {'doc': None, 'tried': False}
+        # Lista primeiro: as trocas de imagem nao podem acontecer
+        # durante a iteracao das paginas/imagens.
+        targets = []
+        for page in pdf.pages:
+            for name in page.get_images().keys():
+                targets.append((page, name))
+        for i, (page, name) in enumerate(targets, 1):
+            report_progress(i, len(targets), 'Otimizando imagens')
+            img_obj = None
+            try:
+                img_obj = page.get_images()[name]
+
+                # Tamanho atual JA CODIFICADO: é contra ele que a guarda
+                # de benefício compara — nunca trocar por igual/maior.
                 try:
-                    img_obj = page.get_images()[name]
-                    try:
-                        pil_image = pikepdf.PdfImage(img_obj).as_pil_image()
-                    except Exception:
-                        pil_image = _fitz_decode(
-                            fitz_cache, str(input_path), img_obj)
-                        if pil_image is None:
-                            raise
+                    tam_orig = len(img_obj.read_raw_bytes())
+                except Exception:
+                    tam_orig = 0
 
-                    # DPI efetivo = pixels reais vs polegadas exibidas na
-                    # pagina; a escala satisfaz AMBOS os eixos (min) e nunca
-                    # amplia. Sem mapa de exibicao: estimativa de 300 DPI.
+                # Redimensionar é decisão global (opt-in), não da imagem:
+                # saber isso ANTES de decodificar evita decodificar o que
+                # será mantido intacto.
+                vai_reamostrar = bool(downscale_images and dpi_target)
+
+                # --- preservação no modo padrão (antes de decodificar) ---
+                # Sem redimensionar, só reaproveitamos imagens que JÁ são
+                # JPEG (mesmo codec => nenhum tipo novo de artefato) e sem
+                # transparencia (JPEG nao tem alpha; compor sobre branco
+                # mudaria a aparencia). PNG/Flate e mascaras ficam intactos.
+                if not vai_reamostrar and (
+                    not _e_jpeg(img_obj) or '/SMask' in img_obj
+                ):
+                    mantidas += 1
+                    continue
+
+                try:
+                    pil_image = pikepdf.PdfImage(img_obj).as_pil_image()
+                except Exception:
+                    pil_image = _fitz_decode(
+                        fitz_cache, str(input_path), img_obj)
+                    if pil_image is None:
+                        raise
+
+                if not vai_reamostrar and (
+                    pil_image.mode in ('RGBA', 'LA')
+                    or (pil_image.mode == 'P'
+                        and 'transparency' in pil_image.info)
+                ):
+                    mantidas += 1
+                    continue
+
+                # DPI efetivo = pixels reais vs polegadas exibidas na
+                # pagina; a escala satisfaz AMBOS os eixos (min) e nunca
+                # amplia. Sem mapa de exibicao: estimativa de 300 DPI.
+                scale_factor = 1.0
+                if vai_reamostrar:
                     display = display_inches.get(img_obj.objgen[0])
                     if display is not None:
                         w_in, h_in = display
@@ -1519,86 +1579,95 @@ def compress(
                     else:
                         scale_factor = min(1.0, dpi_target / 300.0)
 
-                    if scale_factor >= 1.0:
-                        # imagem ja esta em resolucao igual/menor que o alvo:
-                        # reencodar so perderia qualidade sem ganho de tamanho
-                        logger.debug(
-                            'compress: %s ja esta em <= %s DPI; mantida',
-                            name, dpi_target)
-                        continue
-
+                redimensionou = scale_factor < 1.0
+                if redimensionou:
                     new_width = max(1, int(pil_image.width * scale_factor))
                     new_height = max(1, int(pil_image.height * scale_factor))
-                    pil_image = pil_image.resize((new_width, new_height), Image.LANCZOS)
+                    pil_image = pil_image.resize(
+                        (new_width, new_height), Image.LANCZOS)
+                else:
+                    new_width, new_height = pil_image.width, pil_image.height
 
-                    if pil_image.mode != 'RGB' or '/SMask' in img_obj:
-                        smask_pil = None
-                        if '/SMask' in img_obj:
-                            try:
-                                smask_pil = pikepdf.PdfImage(
-                                    img_obj['/SMask']).as_pil_image()
-                            except Exception:
-                                smask_pil = None
-                        if smask_pil is not None:
-                            # mascara de alpha (SMask): compoe sobre branco
-                            # para preservar a aparencia antes de virar JPEG
-                            if smask_pil.size != pil_image.size:
-                                smask_pil = smask_pil.resize(pil_image.size, Image.LANCZOS)
-                            rgb = pil_image.convert('RGB')
-                            base = Image.new('RGB', rgb.size, (255, 255, 255))
-                            base.paste(rgb, mask=smask_pil.convert('L'))
-                            pil_image = base
-                        elif pil_image.mode in ('RGBA', 'LA') or (
-                            pil_image.mode == 'P' and 'transparency' in pil_image.info
-                        ):
-                            # alpha proprio da imagem: JPEG nao tem alpha e a
-                            # conversao direta deixaria as areas transparentes pretas
-                            rgba = pil_image.convert('RGBA')
-                            base = Image.new('RGB', rgba.size, (255, 255, 255))
-                            base.paste(rgba, mask=rgba.getchannel('A'))
-                            pil_image = base
-                        else:
-                            pil_image = pil_image.convert('RGB')
-
-                    img_buffer = io.BytesIO()
-                    pil_image.save(img_buffer, format='JPEG', quality=jpeg_quality, optimize=True)
-
-                    # Mutacao IN-PLACE no proprio objeto: a imagem pode viver
-                    # dentro de um Form XObject — trocar a entrada nos
-                    # resources da pagina nao afetaria as referencias.
-                    # write() grava bytes + Filter de forma coerente; as
-                    # chaves sao atualizadas para casar com o JPEG novo
-                    # (Width/Height) e o SMask antigo (alpha) e descartado.
-                    img_obj.write(img_buffer.getvalue(), filter=pikepdf.Name('/DCTDecode'))
-                    img_obj[pikepdf.Name('/Width')] = new_width
-                    img_obj[pikepdf.Name('/Height')] = new_height
-                    img_obj[pikepdf.Name('/ColorSpace')] = pikepdf.Name('/DeviceRGB')
-                    img_obj[pikepdf.Name('/BitsPerComponent')] = 8
-                    if pikepdf.Name('/SMask') in img_obj:
-                        del img_obj[pikepdf.Name('/SMask')]
-                except Exception as exc:
-                    # nao engole o erro (foi assim que uma falha de API viveu
-                    # anos mascarando compressao nula): registra e segue.
-                    # Codec indisponivel (JBIG2) NAO e corrupcao: a imagem
-                    # original fica intacta no arquivo de saida.
-                    skipped_images += 1
-                    if _imagem_codec_ausente(img_obj, exc):
-                        logger.warning(
-                            'compress: imagem %s preservada (codec '
-                            'indisponivel neste ambiente): %s', name, exc)
+                if pil_image.mode != 'RGB' or '/SMask' in img_obj:
+                    smask_pil = None
+                    if '/SMask' in img_obj:
+                        try:
+                            smask_pil = pikepdf.PdfImage(
+                                img_obj['/SMask']).as_pil_image()
+                        except Exception:
+                            smask_pil = None
+                    if smask_pil is not None:
+                        # mascara de alpha (SMask): compoe sobre branco
+                        # para preservar a aparencia antes de virar JPEG
+                        if smask_pil.size != pil_image.size:
+                            smask_pil = smask_pil.resize(pil_image.size, Image.LANCZOS)
+                        rgb = pil_image.convert('RGB')
+                        base = Image.new('RGB', rgb.size, (255, 255, 255))
+                        base.paste(rgb, mask=smask_pil.convert('L'))
+                        pil_image = base
+                    elif pil_image.mode in ('RGBA', 'LA') or (
+                        pil_image.mode == 'P' and 'transparency' in pil_image.info
+                    ):
+                        # alpha proprio da imagem: JPEG nao tem alpha e a
+                        # conversao direta deixaria as areas transparentes pretas
+                        rgba = pil_image.convert('RGBA')
+                        base = Image.new('RGB', rgba.size, (255, 255, 255))
+                        base.paste(rgba, mask=rgba.getchannel('A'))
+                        pil_image = base
                     else:
-                        logger.warning(
-                            'compress: falha ao reamostrar imagem %s: %s',
-                            name, exc)
+                        pil_image = pil_image.convert('RGB')
+
+                img_buffer = io.BytesIO()
+                pil_image.save(img_buffer, format='JPEG', quality=jpeg_quality, optimize=True)
+                novos = img_buffer.getvalue()
+
+                if not redimensionou:
+                    # Sem ganho de resolução em jogo: exige redução REAL
+                    # de tamanho, senão seria perda de qualidade trocada
+                    # por nada. (Redimensionando, o corte de pixels já
+                    # garante a redução.)
+                    if not tam_orig or len(novos) >= tam_orig * 0.90:
+                        mantidas += 1
+                        logger.debug(
+                            'compress: %s mantida (reencodar nao ganhava '
+                            'tamanho)', name)
+                        continue
+
+                # Mutacao IN-PLACE no proprio objeto: a imagem pode viver
+                # dentro de um Form XObject — trocar a entrada nos
+                # resources da pagina nao afetaria as referencias.
+                # write() grava bytes + Filter de forma coerente; as
+                # chaves sao atualizadas para casar com o JPEG novo
+                # (Width/Height) e o SMask antigo (alpha) e descartado.
+                img_obj.write(novos, filter=pikepdf.Name('/DCTDecode'))
+                img_obj[pikepdf.Name('/Width')] = new_width
+                img_obj[pikepdf.Name('/Height')] = new_height
+                img_obj[pikepdf.Name('/ColorSpace')] = pikepdf.Name('/DeviceRGB')
+                img_obj[pikepdf.Name('/BitsPerComponent')] = 8
+                if pikepdf.Name('/SMask') in img_obj:
+                    del img_obj[pikepdf.Name('/SMask')]
+            except Exception as exc:
+                # nao engole o erro (foi assim que uma falha de API viveu
+                # anos mascarando compressao nula): registra e segue.
+                # Codec indisponivel (JBIG2) NAO e corrupcao: a imagem
+                # original fica intacta no arquivo de saida.
+                skipped_images += 1
+                if _imagem_codec_ausente(img_obj, exc):
+                    logger.warning(
+                        'compress: imagem %s preservada (codec '
+                        'indisponivel neste ambiente): %s', name, exc)
+                else:
+                    logger.warning(
+                        'compress: falha ao reamostrar imagem %s: %s',
+                        name, exc)
 
         # fecha o doc fitz do fallback de decode ANTES do save
         # (evita trava de arquivo no Windows durante a gravacao)
-        if downscale_images and dpi_target:
-            try:
-                if fitz_cache['doc'] is not None:
-                    fitz_cache['doc'].close()
-            except Exception:
-                pass
+        try:
+            if fitz_cache['doc'] is not None:
+                fitz_cache['doc'].close()
+        except Exception:
+            pass
 
         try:
             pdf.save(
@@ -1631,6 +1700,10 @@ def compress(
             'compressed_size': final_size,
             'ratio': ratio,
             'skipped_images': skipped_images,
+            # imagens mantidas DE PROPOSITO (padrao preserva a resolucao;
+            # reencodar so roda se reduzir o tamanho) — o usuario precisa
+            # saber por que a reducao ficou menor que em versoes antigas
+            'mantidas': mantidas,
             'output_path': str(output_path)
         }
 

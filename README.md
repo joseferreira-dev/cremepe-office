@@ -15,6 +15,9 @@ Aplicação desktop para gerenciamento de arquivos, PDFs, documentos Word e plan
 
 - Coletar e renomear arquivos em lote (com filtros por extensão, regex, caixa e acentos)
 - Mesclar e dividir PDFs (com suporte a intervalos personalizados e tamanho)
+- Comprimir PDFs **sem degradar as imagens**: por padrão a resolução não é
+  alterada e uma figura só é reotimizada se isso reduzir o tamanho (medido:
+  PSNR 25→37 dB); "Redimensionar imagens" é opt-in com pisos de 300/220/150 DPI
 - Validar integridade de PDFs (estrutura, páginas, imagens e fontes — detecta corrupção e truncamento)
 - Converter documentos Word para PDF e vice‑versa; converter PDF para Word
 - Mesclar e manipular planilhas Excel (consolidar, extrair células, dividir por coluna, etc.)

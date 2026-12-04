@@ -3796,16 +3796,19 @@ var PDFCompressFeature = class extends Feature {
   constructor() {
     super("compress");
     this.compressionLevels = [
-      { value: "low", label: "Baixa (150 DPI)" },
-      { value: "medium", label: "M\xE9dia (100 DPI)" },
-      { value: "high", label: "Alta (72 DPI)" }
+      // dpi_target em backend/services/pdf_processor.py — pisos
+      // perceptuais (antes150/100/72: o default destruía a imagem)
+      { value: "low", label: "Baixa (300 DPI)" },
+      { value: "medium", label: "M\xE9dia (220 DPI)" },
+      { value: "high", label: "Alta (150 DPI)" }
     ];
   }
   render(container) {
     container.innerHTML = `
             <div class="mb-4">
                 <h4 class="text-lg font-semibold text-zinc-900">Comprimir PDF</h4>
-                <p class="text-zinc-500">Reduza o tamanho do PDF reamostrando imagens e aplicando compress\xE3o JPEG.</p>
+                <p class="text-zinc-500">Reduza o tamanho do PDF <strong>sem alterar a resolu\xE7\xE3o das imagens</strong>
+                    (padr\xE3o). Marque "Redimensionar imagens" para ir al\xE9m \u2014 a\xED a nitidez das figuras diminui.</p>
             </div>
 
             <div class="card mb-4">
@@ -3838,11 +3841,12 @@ var PDFCompressFeature = class extends Feature {
                 <div class="card-body">
                     <h5 class="card-title section-title">Qualidade das imagens (JPEG)</h5>
                     <div class="flex items-center gap-4">
-                        <input type="range" id="jpeg-quality" class="form-range grow" min="10" max="100" value="85">
-                        <span id="jpeg-quality-label" class="font-bold" style="min-width:45px;">85%</span>
+                        <input type="range" id="jpeg-quality" class="form-range grow" min="10" max="100" value="90">
+                        <span id="jpeg-quality-label" class="font-bold" style="min-width:45px;">90%</span>
                     </div>
                     <small class="text-zinc-500">Valores mais baixos = arquivos menores, por\xE9m com perda de qualidade.
-                        Aplica-se apenas quando "Redimensionar imagens" est\xE1 ativo.</small>
+                        S\xF3 h\xE1 efeito quando a imagem \xE9 reotimizada: por padr\xE3o isso vale apenas para imagens que j\xE1
+                        s\xE3o JPEG, e s\xF3 quando o arquivo fica menor.</small>
                 </div>
             </div>
 
@@ -3854,8 +3858,12 @@ var PDFCompressFeature = class extends Feature {
                         <label class="form-check-label">Remover metadados (autor, t\xEDtulo, etc.)</label>
                     </div>
                     <div class="form-check">
-                        <input class="form-check-input" type="checkbox" id="compress-downscale" checked>
+                        <input class="form-check-input" type="checkbox" id="compress-downscale">
                         <label class="form-check-label">Redimensionar imagens (reduzir resolu\xE7\xE3o)</label>
+                        <small class="mt-1 block text-sm text-zinc-500">
+                            Desmarcado por padr\xE3o: preserva a resolu\xE7\xE3o das imagens.
+                            Ao marcar, o n\xEDvel acima limita os DPI de cada figura.
+                        </small>
                     </div>
                 </div>
             </div>
@@ -3882,10 +3890,11 @@ var PDFCompressFeature = class extends Feature {
                 <div class="mt-2"><span class="badge bg-sky-100">Redu\xE7\xE3o: <span id="comp-ratio">0</span>%</span></div>
                 <div class="mt-2" id="skipped-images-row" style="display:none;">
                     <span class="badge bg-amber-100 text-amber-800">
-                        <span id="skipped-images">0</span> imagem(ns) mantida(s) intacta(s)
+                        <span id="skipped-images">0</span> imagem(ns) preservada(s)
                     </span>
-                    <div class="mt-1"><small class="text-zinc-500">N\xE3o reamostradas (codec indispon\xEDvel no
-                        ambiente ou j\xE1 abaixo do DPI alvo) \u2014 preservadas para n\xE3o degradar a qualidade.</small></div>
+                    <div class="mt-1"><small class="text-zinc-500">Mantidas de prop\xF3sito: o padr\xE3o preserva a
+                        resolu\xE7\xE3o e s\xF3 reotimiza quando isso reduz o tamanho (ou o codec n\xE3o est\xE1 dispon\xEDvel aqui).
+                        Nunca para degradar a qualidade.</small></div>
                 </div>
             </div>
 
@@ -3921,7 +3930,7 @@ var PDFCompressFeature = class extends Feature {
     const outputPath = document.getElementById("compress-output").value.trim();
     const levelRadio = document.querySelector('input[name="compress-level"]:checked');
     const compressionLevel = levelRadio ? levelRadio.value : "medium";
-    const jpegQuality = parseInt(document.getElementById("jpeg-quality").value) || 85;
+    const jpegQuality = parseInt(document.getElementById("jpeg-quality").value) || 90;
     const removeMetadata = document.getElementById("compress-remove-metadata").checked;
     const downscaleImages = document.getElementById("compress-downscale").checked;
     if (!inputPath || !outputPath) {
@@ -3948,12 +3957,14 @@ var PDFCompressFeature = class extends Feature {
       document.getElementById("comp-size").textContent = comp;
       document.getElementById("comp-ratio").textContent = reduction;
       document.getElementById("compress-result").style.display = "block";
+      const mantidas = typeof result.mantidas === "number" ? result.mantidas : 0;
       const skipped = typeof result.skipped_images === "number" ? result.skipped_images : 0;
+      const preservadas = mantidas + skipped;
       const skippedRow = document.getElementById("skipped-images-row");
-      if (skipped > 0 && skippedRow) {
-        document.getElementById("skipped-images").textContent = String(skipped);
+      if (preservadas > 0 && skippedRow) {
+        document.getElementById("skipped-images").textContent = String(preservadas);
         skippedRow.style.display = "block";
-        this.log(`${skipped} imagem(ns) mantida(s) intacta(s) (codec indispon\xEDvel neste ambiente ou j\xE1 abaixo do DPI alvo).`);
+        this.log(`${preservadas} imagem(ns) preservada(s) sem altera\xE7\xE3o \u2014 qualidade mantida.`);
       } else if (skippedRow) {
         skippedRow.style.display = "none";
       }

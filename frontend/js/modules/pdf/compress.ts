@@ -7,9 +7,11 @@ export class PDFCompressFeature extends Feature {
     constructor() {
         super('compress');
         this.compressionLevels = [
-            { value: 'low', label: 'Baixa (150 DPI)' },
-            { value: 'medium', label: 'Média (100 DPI)' },
-            { value: 'high', label: 'Alta (72 DPI)' }
+            // dpi_target em backend/services/pdf_processor.py — pisos
+            // perceptuais (antes150/100/72: o default destruía a imagem)
+            { value: 'low', label: 'Baixa (300 DPI)' },
+            { value: 'medium', label: 'Média (220 DPI)' },
+            { value: 'high', label: 'Alta (150 DPI)' }
         ];
     }
 
@@ -17,7 +19,8 @@ export class PDFCompressFeature extends Feature {
         container.innerHTML = `
             <div class="mb-4">
                 <h4 class="text-lg font-semibold text-zinc-900">Comprimir PDF</h4>
-                <p class="text-zinc-500">Reduza o tamanho do PDF reamostrando imagens e aplicando compressão JPEG.</p>
+                <p class="text-zinc-500">Reduza o tamanho do PDF <strong>sem alterar a resolução das imagens</strong>
+                    (padrão). Marque "Redimensionar imagens" para ir além — aí a nitidez das figuras diminui.</p>
             </div>
 
             <div class="card mb-4">
@@ -50,11 +53,12 @@ export class PDFCompressFeature extends Feature {
                 <div class="card-body">
                     <h5 class="card-title section-title">Qualidade das imagens (JPEG)</h5>
                     <div class="flex items-center gap-4">
-                        <input type="range" id="jpeg-quality" class="form-range grow" min="10" max="100" value="85">
-                        <span id="jpeg-quality-label" class="font-bold" style="min-width:45px;">85%</span>
+                        <input type="range" id="jpeg-quality" class="form-range grow" min="10" max="100" value="90">
+                        <span id="jpeg-quality-label" class="font-bold" style="min-width:45px;">90%</span>
                     </div>
                     <small class="text-zinc-500">Valores mais baixos = arquivos menores, porém com perda de qualidade.
-                        Aplica-se apenas quando "Redimensionar imagens" está ativo.</small>
+                        Só há efeito quando a imagem é reotimizada: por padrão isso vale apenas para imagens que já
+                        são JPEG, e só quando o arquivo fica menor.</small>
                 </div>
             </div>
 
@@ -66,8 +70,12 @@ export class PDFCompressFeature extends Feature {
                         <label class="form-check-label">Remover metadados (autor, título, etc.)</label>
                     </div>
                     <div class="form-check">
-                        <input class="form-check-input" type="checkbox" id="compress-downscale" checked>
+                        <input class="form-check-input" type="checkbox" id="compress-downscale">
                         <label class="form-check-label">Redimensionar imagens (reduzir resolução)</label>
+                        <small class="mt-1 block text-sm text-zinc-500">
+                            Desmarcado por padrão: preserva a resolução das imagens.
+                            Ao marcar, o nível acima limita os DPI de cada figura.
+                        </small>
                     </div>
                 </div>
             </div>
@@ -94,10 +102,11 @@ export class PDFCompressFeature extends Feature {
                 <div class="mt-2"><span class="badge bg-sky-100">Redução: <span id="comp-ratio">0</span>%</span></div>
                 <div class="mt-2" id="skipped-images-row" style="display:none;">
                     <span class="badge bg-amber-100 text-amber-800">
-                        <span id="skipped-images">0</span> imagem(ns) mantida(s) intacta(s)
+                        <span id="skipped-images">0</span> imagem(ns) preservada(s)
                     </span>
-                    <div class="mt-1"><small class="text-zinc-500">Não reamostradas (codec indisponível no
-                        ambiente ou já abaixo do DPI alvo) — preservadas para não degradar a qualidade.</small></div>
+                    <div class="mt-1"><small class="text-zinc-500">Mantidas de propósito: o padrão preserva a
+                        resolução e só reotimiza quando isso reduz o tamanho (ou o codec não está disponível aqui).
+                        Nunca para degradar a qualidade.</small></div>
                 </div>
             </div>
 
@@ -139,7 +148,7 @@ export class PDFCompressFeature extends Feature {
         const outputPath = (document.getElementById('compress-output') as DomElement).value.trim();
         const levelRadio = document.querySelector('input[name="compress-level"]:checked')!;
         const compressionLevel = levelRadio ? (levelRadio as DomElement).value : 'medium';
-        const jpegQuality = parseInt((document.getElementById('jpeg-quality') as DomElement).value) || 85;
+        const jpegQuality = parseInt((document.getElementById('jpeg-quality') as DomElement).value) || 90;
         const removeMetadata = (document.getElementById('compress-remove-metadata') as DomElement).checked;
         const downscaleImages = (document.getElementById('compress-downscale') as DomElement).checked;
 
@@ -172,16 +181,21 @@ export class PDFCompressFeature extends Feature {
             document.getElementById('comp-ratio')!.textContent = reduction;
             document.getElementById('compress-result')!.style.display = 'block';
 
-            // Imagens que o backend nao reamostrou (skipped_images):
-            // mostra a contagem para o usuario entender por que a reducao
-            // ficou abaixo do esperado (ex.: JBIG2/DeviceN no arquivo real).
+            // Imagens preservadas: `mantidas` = de propósito (o padrão
+            // mantém a resolução e o reotimizar só roda se ganhar
+            // tamanho); `skipped_images` = não processadas (codec
+            // indisponível). Mostra as duas — é o que explica uma
+            // redução menor que a de versões antigas.
+            const mantidas = typeof result.mantidas === 'number'
+                ? result.mantidas : 0;
             const skipped = typeof result.skipped_images === 'number'
                 ? result.skipped_images : 0;
+            const preservadas = mantidas + skipped;
             const skippedRow = document.getElementById('skipped-images-row');
-            if (skipped > 0 && skippedRow) {
-                document.getElementById('skipped-images')!.textContent = String(skipped);
+            if (preservadas > 0 && skippedRow) {
+                document.getElementById('skipped-images')!.textContent = String(preservadas);
                 skippedRow.style.display = 'block';
-                this.log(`${skipped} imagem(ns) mantida(s) intacta(s) (codec indisponível neste ambiente ou já abaixo do DPI alvo).`);
+                this.log(`${preservadas} imagem(ns) preservada(s) sem alteração — qualidade mantida.`);
             } else if (skippedRow) {
                 skippedRow.style.display = 'none';
             }

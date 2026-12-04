@@ -392,10 +392,13 @@ def test_compress_dpi_efetivo_calculado_pelo_tamanho_exibido(tmp_path):
     import pikepdf
     from services.pdf_processor import compress
     src = _placed_photo_pdf(tmp_path, 'dpi.pdf', 1800, 216)
-    result = compress(str(src), str(tmp_path / 'dpi_out.pdf'), 'low', 85)
+    # redimensionar e opt-in: sem ele a imagem fica como esta
+    result = compress(str(src), str(tmp_path / 'dpi_out.pdf'), 'low', 90,
+                      downscale_images=True)
     with pikepdf.open(result['output_path']) as p:
         w = int(list(p.pages[0].get_images().values())[0].Width)
-    assert 430 <= w <= 470, w
+    # low =300 DPI (pisos perceptuais novos: antes era150)
+    assert 880 <= w <= 920, w
 
 
 def test_compress_mantem_imagem_dentro_do_alvo(tmp_path):
@@ -406,7 +409,8 @@ def test_compress_mantem_imagem_dentro_do_alvo(tmp_path):
     import pikepdf
     from services.pdf_processor import compress
     src = _placed_photo_pdf(tmp_path, 'pequena.pdf', 100, 144)
-    result = compress(str(src), str(tmp_path / 'pequena_out.pdf'), 'medium', 85)
+    result = compress(str(src), str(tmp_path / 'pequena_out.pdf'), 'medium', 90,
+                      downscale_images=True)
     with pikepdf.open(result['output_path']) as p:
         w = int(list(p.pages[0].get_images().values())[0].Width)
     assert w == 100, w
@@ -416,7 +420,8 @@ def test_compress_reamostra_imagens_e_reduz(tmp_path):
     from services.pdf_processor import compress
     src = _noise_photo_pdf(tmp_path)
     in_size = src.stat().st_size
-    result = compress(str(src), str(tmp_path / 'out.pdf'), 'high', 75)
+    result = compress(str(src), str(tmp_path / 'out.pdf'), 'high', 75,
+                      downscale_images=True)
     out = Path(result['output_path'])
     assert out.exists()
     assert result['ratio'] < 0.5, result
@@ -440,13 +445,79 @@ def test_compress_qualidade_afeta_tamanho(tmp_path):
 
 
 def test_compress_sem_downscale_preserva_imagens(tmp_path):
+    """downscale=False preserva a RESOLUCAO — o que o usuario enxerga.
+
+    A reencodagem JPEG continua (otimizacao sem cortar pixels): o que
+    importa aqui e que a imagem continue com os mesmos pixels.
+    """
+    import pikepdf
     from services.pdf_processor import compress
     src = _noise_photo_pdf(tmp_path)
-    in_size = src.stat().st_size
-    result = compress(str(src), str(tmp_path / 'nods.pdf'), 'high', 75,
+    result = compress(str(src), str(tmp_path / 'nods.pdf'), 'medium', 90,
                       downscale_images=False)
-    # sem reamostragem as imagens nao mudam: quase o mesmo tamanho
-    assert result['compressed_size'] > in_size * 0.9, result
+    with pikepdf.open(result['output_path']) as p:
+        w = int(list(p.pages[0].get_images().values())[0].Width)
+    assert w == 1800, f"resolucao mudou: {w}px (origem tem1800)"
+
+
+def test_compress_padrao_preserva_resolucao_e_qualidade(tmp_path):
+    """Padrão NÃO destrói a imagem — regressão do report do usuário.
+
+    Antes o default redimensionava para100 DPI: a imagem ia de2000px
+    para555px e o PSNR caía para ~25 dB (perda GRAVE). Agora a
+    resolução fica intacta e só se reencoda quando isso reduz o tamanho
+    de verdade — sem ganho, mantém a original.
+    """
+    import io as _io
+    import numpy as _np
+    import pikepdf
+    from PIL import Image as PILImage, ImageDraw
+    from services.pdf_processor import compress
+
+    # imagem "de documento": gradiente + textura + texto/linhas finas
+    # (alta frequência = o que downscale e JPEG castigam)
+    rng = _np.random.default_rng(7)
+    w, h = 1600, 1100
+    yy, xx = _np.mgrid[0:h, 0:w].astype(_np.float32)
+    base = 110 + 60 * _np.sin(xx / 70.0) + 45 * _np.cos(yy / 95.0)
+    base = base + rng.normal(0, 7, (h, w)).astype(_np.float32)
+    arr = _np.stack([base, base * 0.9 + 8, base * 0.8 + 16], axis=-1)
+    img = PILImage.fromarray(_np.clip(arr, 0, 255).astype(_np.uint8), 'RGB')
+    d = ImageDraw.Draw(img)
+    for i in range(36):
+        y0 = 25 + i * 28
+        d.rectangle([30, y0, 30 + int(rng.integers(200, 1400)), y0 + 5],
+                    fill=(15, 15, 25))
+
+    jpg = tmp_path / 'detalhe.jpg'
+    img.save(jpg, format='JPEG', quality=97)
+    from reportlab.pdfgen import canvas as _canvas
+    from reportlab.lib.pagesizes import A4 as _A4
+    #2000px em400pt => ~360 DPI efetivo (muito acima de qualquer alvo)
+    c = _canvas.Canvas(str(tmp_path / 'detalhe.pdf'), pagesize=_A4)
+    c.drawImage(str(jpg), 40, 400, width=400, height=400 * h / w)
+    c.showPage()
+    c.save()
+
+    result = compress(str(tmp_path / 'detalhe.pdf'),
+                      str(tmp_path / 'padrao.pdf'))          # PADRÕES
+    with pikepdf.open(result['output_path']) as p:
+        depois = pikepdf.PdfImage(
+            list(p.pages[0].get_images().values())[0]).as_pil_image()
+
+    #1) resolução preservada — é o que o usuário enxerga
+    assert depois.size == img.size, \
+        f'resolucao mudou: {depois.size} != {img.size}'
+
+    #2) continua comprimindo de verdade
+    assert result['compressed_size'] < result['original_size'] * 0.9, result
+
+    #3) qualidade perceptual na mesma resolução
+    a = _np.asarray(img, dtype=_np.float64)
+    b = _np.asarray(depois.convert('RGB').resize(img.size), dtype=_np.float64)
+    mse = _np.mean((a - b) ** 2)
+    psnr = float('inf') if mse == 0 else 10 * _np.log10(255.0 ** 2 / mse)
+    assert psnr >= 35, f'PSNR {psnr:.1f} dB — perda perceptível nas imagens'
 
 
 def test_compress_remove_metadata_sem_crash(tmp_path):
@@ -492,7 +563,9 @@ def test_compress_smask_compoe_sobre_branco(tmp_path):
     import pikepdf
     from services.pdf_processor import compress
     src = _smask_pdf(tmp_path)
-    result = compress(str(src), str(tmp_path / 'smask_out.pdf'), 'high', 75)
+    # a composicao da mascara roda so no caminho de redimensionamento
+    result = compress(str(src), str(tmp_path / 'smask_out.pdf'), 'high', 75,
+                      downscale_images=True)
     with pikepdf.open(result['output_path']) as p:
         pil = pikepdf.PdfImage(list(p.pages[0].get_images().values())[0]).as_pil_image()
     centro = pil.getpixel((pil.width // 2, pil.height // 2))[:3]
