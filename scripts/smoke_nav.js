@@ -255,13 +255,21 @@ function cleanup() {
         // página pronta: arranque acabou, volta ao timeout normal
         timeoutMs = 30000;
 
-        // Indicador de saúde do backend (classes CSS, não estilos inline)
-        await sleep(1500);
+        // Indicador de saúde do backend (classes CSS, não estilos inline).
+        // O app SÓ reavalia a cada5s (setInterval em app.ts) e a 1ª
+        // tentativa roda no DOMContentLoaded — quando o backend ainda
+        // pode estar subindo. Amostrar com sleep fixo corria contra esse
+        // ciclo (falha ~1 em5); agora espera a condição.
+        const healthOk = await waitFor(
+            "document.getElementById('status-dot')?.className.includes('online')" +
+            " && document.getElementById('status-text')?.textContent === 'Backend online'",
+            15000
+        );
         const healthState = await evaluate(`(() => ({
             dot: document.getElementById('status-dot').className,
             text: document.getElementById('status-text').textContent,
         }))()`);
-        if (!healthState.dot.includes('online') || healthState.text !== 'Backend online') {
+        if (!healthOk) {
             exceptions.push(`health: dot="${healthState.dot}" text="${healthState.text}"`);
         } else {
             console.log('health: indicador "Backend online" OK');
@@ -342,7 +350,9 @@ function cleanup() {
         // quebrar de forma intermitente.
         await evaluate("window.electronAPI.storeSet('quickAccessCards', null)");
         await evaluate("window.navigateTo('home')");
-        await sleep(500);
+        // O seeding lê o store (IPC assíncrono) — espera a condição,
+        // não um tempo fixo.
+        await waitFor("document.querySelectorAll('.quick-card').length === 8", 8000);
 
         // Primeira execução (store zerado): atalhos padrão semeados
         const seededCards = await evaluate("document.querySelectorAll('.quick-card').length");
@@ -405,7 +415,10 @@ function cleanup() {
         // ===== Favoritar pela estrela da lista do domínio =====
         await evaluate("window.navigateTo('pdf')");
         await waitFor("document.querySelectorAll('.feature-star').length === 14");
-        await sleep(400); // preenchimento das estrelas é assíncrono (storeGet)
+        // starred vem de storeGet (assíncrono) — espera o ESTADO, não um
+        // tempo fixo. O valor é conhecido: o teste de store legado acima
+        // gravou pdf-merge.
+        await waitFor("document.querySelectorAll('.feature-star.starred').length === 1", 8000);
         const lista = await evaluate(`(() => ({
             li: document.querySelectorAll('.feature-list li').length,
             estrelas: document.querySelectorAll('.feature-star').length,
@@ -445,7 +458,8 @@ function cleanup() {
 
         // (2) o card aparece na Home
         await evaluate("window.navigateTo('home')");
-        await sleep(500);
+        // o card nasce de storeGet (assíncrono): espera o total esperado
+        await waitFor(`document.querySelectorAll('.quick-card').length === ${cardsBase + 1}`, 8000);
         const cardsHome = await evaluate("document.querySelectorAll('.quick-card').length");
         if (cardsHome !== cardsBase + 1) {
             exceptions.push(`home: ${cardsHome} cards apos favoritar (esperado ${cardsBase + 1})`);
@@ -805,7 +819,13 @@ function cleanup() {
 
         // (b) a home lista as atividades com título, resumo e status
         await evaluate("window.navigateTo('home')");
-        await sleep(900);
+        // gravar no store (IPC) + renderizar é assíncrono: espera haver
+        // item E status de erro, em vez de contar900ms
+        await waitFor(
+            "document.querySelectorAll('#atividades-lista .atividade-item').length >= 2" +
+            " && document.querySelectorAll('#atividades-lista .atividade-status.erro').length >= 1",
+            10000
+        );
         const atv = await evaluate(`(() => {
             const itens = document.querySelectorAll('#atividades-lista .atividade-item');
             const oks = document.querySelectorAll('#atividades-lista .atividade-status.ok');
@@ -854,7 +874,8 @@ function cleanup() {
             "window.electronAPI.storeGet('quickAccessCards').then(v => JSON.stringify(v))");
         await evaluate("window.electronAPI.storeSet('quickAccessCards', [])");
         await evaluate("window.navigateTo('home')");
-        await sleep(700);
+        // a Home relê o store antes de renderizar o estado vazio
+        await waitFor("!!document.querySelector('.estado-vazio')", 8000);
         const vazio = await evaluate(`(() => {
             const box = document.querySelector('.estado-vazio');
             const ic = document.querySelector('.estado-vazio-icone');
