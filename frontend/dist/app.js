@@ -1,3 +1,13 @@
+// frontend/config.json
+var config_default = {
+  porta: 5e3
+};
+
+// frontend/config.ts
+var PORTA = String(config_default.porta);
+var API_BASE = `http://127.0.0.1:${PORTA}/api`;
+var API_HEALTH = `${API_BASE}/health`;
+
 // frontend/js/contexto.ts
 var Contexto = {
   page: "",
@@ -117,7 +127,6 @@ var Atividades = {
 };
 
 // frontend/js/api.ts
-var API_BASE = "http://127.0.0.1:5000/api";
 var sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 var hooksAposPost = [];
 function aposPost(hook) {
@@ -177,6 +186,26 @@ async function pollJob(jobId) {
     });
   }
 }
+var temporizadorBarra = null;
+var barraObservada = false;
+function agendarOcultarBarra(bar) {
+  if (!barraObservada) {
+    barraObservada = true;
+    bar.addEventListener("mouseenter", () => {
+      if (temporizadorBarra) {
+        clearTimeout(temporizadorBarra);
+        temporizadorBarra = null;
+      }
+    });
+    bar.addEventListener("mouseleave", () => agendarOcultarBarra(bar));
+  }
+  if (temporizadorBarra) clearTimeout(temporizadorBarra);
+  const ttl = Number(bar.dataset.autoHide) || 12e3;
+  temporizadorBarra = setTimeout(() => {
+    bar.style.display = "none";
+    temporizadorBarra = null;
+  }, ttl);
+}
 function mostrarResultado(data) {
   const bar = document.getElementById("result-bar");
   if (!bar) return;
@@ -188,6 +217,7 @@ function mostrarResultado(data) {
     el.setAttribute("title", caminho);
   }
   bar.style.display = "block";
+  agendarOcultarBarra(bar);
 }
 function resumoDaOperacao(data) {
   const d = data;

@@ -1,6 +1,8 @@
-// Exportado para undo.ts (barra de desfazer) reusar a mesma URL base —
-// sem isso seria um novo ponto com a porta5000 hardcoded (já há3).
-export const API_BASE = 'http://127.0.0.1:5000/api';
+// Fonte única da porta: frontend/config.json (ver frontend/config.ts).
+// Re-exportado aqui para que os consumidores continuem importando de
+// api.ts sem criar um segundo caminho.
+import { API_BASE } from '../config.js';
+export { API_BASE };
 
 import { Atividades } from './activities.js';
 
@@ -104,13 +106,42 @@ async function pollJob(jobId: string): Promise<any> {
     }
 }
 
+// Auto-ocultação da barra de resultado: ela oferece ações (abrir,
+// copiar caminho, ir até a pasta) e não é modal — some sozinha para não
+// cobrir o rodapé para sempre. Pausa enquanto o ponteiro está sobre
+// ela, para nunca sumir no meio da leitura ou de um click.
+// O TTL vem do atributo `data-auto-hide` do elemento (o smoke o
+// encurta para testar sem esperar os12s reais).
+let temporizadorBarra: ReturnType<typeof setTimeout> | null = null;
+let barraObservada = false;
+
+function agendarOcultarBarra(bar: HTMLElement): void {
+    if (!barraObservada) {
+        barraObservada = true;
+        bar.addEventListener('mouseenter', () => {
+            if (temporizadorBarra) {
+                clearTimeout(temporizadorBarra);
+                temporizadorBarra = null;
+            }
+        });
+        bar.addEventListener('mouseleave', () => agendarOcultarBarra(bar));
+    }
+    if (temporizadorBarra) clearTimeout(temporizadorBarra);
+    const ttl = Number(bar.dataset.autoHide) || 12000;
+    temporizadorBarra = setTimeout(() => {
+        bar.style.display = 'none';
+        temporizadorBarra = null;
+    }, ttl);
+}
+
 /**
  * Preenche a barra global #result-bar quando a resposta traz um
  * arquivo gerado (output_path). Automático em TODAS as features —
  * antes o caminho só ia para o log e o usuário digitava à mão.
  *
  * Não esconde em operações sem output_path (o health roda a cada5s e
- * apagaria a barra); quem limpa é o navigateTo ao trocar de tela.
+ * apagaria a barra); quem limpa é o navigateTo ao trocar de tela — e a
+ * auto-ocultação acima.
  */
 function mostrarResultado(data: unknown): void {
     const bar = document.getElementById('result-bar');
@@ -123,6 +154,7 @@ function mostrarResultado(data: unknown): void {
         el.setAttribute('title', caminho);
     }
     bar.style.display = 'block';
+    agendarOcultarBarra(bar);
 }
 
 /**

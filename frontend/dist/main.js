@@ -33,6 +33,16 @@ var import_child_process = require("child_process");
 var import_fs2 = __toESM(require("fs"));
 var import_electron_store = __toESM(require("electron-store"));
 
+// frontend/config.json
+var config_default = {
+  porta: 5e3
+};
+
+// frontend/config.ts
+var PORTA = String(config_default.porta);
+var API_BASE = `http://127.0.0.1:${PORTA}/api`;
+var API_HEALTH = `${API_BASE}/health`;
+
 // frontend/logger.ts
 var logger_exports = {};
 __export(logger_exports, {
@@ -116,6 +126,7 @@ var REPO_ROOT = import_path2.default.join(FRONTEND_DIR, "..");
 var store = new import_electron_store.default({
   name: "user-preferences"
 });
+store.delete("recentFeatures");
 var mainWindow = null;
 var splashWindow = null;
 var backendProcess = null;
@@ -197,7 +208,7 @@ function createMainWindow() {
   });
 }
 async function waitForBackend(maxAttempts = 30, intervalMs = 500) {
-  const url = "http://127.0.0.1:5000/api/health";
+  const url = API_HEALTH;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
       const response = await fetch(url);
@@ -217,7 +228,7 @@ function startBackend() {
   log(`Iniciando backend: ${cmd} ${args.join(" ")}`);
   const env = {
     ...process.env,
-    PORT: "5000",
+    PORT: PORTA,
     // Backend grava o log no mesmo diretório do Electron
     CREMEPE_LOG_DIR: import_electron.app.getPath("logs")
   };
@@ -256,7 +267,7 @@ function getBackendPath() {
 }
 async function backendAlreadyRunning() {
   try {
-    const res = await fetch("http://127.0.0.1:5000/api/health", {
+    const res = await fetch(API_HEALTH, {
       signal: AbortSignal.timeout(800)
     });
     return res.ok;
@@ -269,7 +280,7 @@ import_electron.app.whenReady().then(async () => {
   log(`CREMEPE Office v${import_electron.app.getVersion()} iniciando (packaged=${import_electron.app.isPackaged}, log=${getLogPath()})`);
   createSplashWindow();
   if (!import_electron.app.isPackaged && await backendAlreadyRunning()) {
-    log("Backend j\xE1 ativo em 127.0.0.1:5000 \u2014 reutilizando");
+    log(`Backend j\xE1 ativo em 127.0.0.1:${PORTA} - reutilizando`);
   } else {
     startBackend();
   }

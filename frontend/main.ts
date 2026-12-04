@@ -5,6 +5,7 @@ import { spawn } from 'child_process';
 import type { ChildProcessWithoutNullStreams } from 'child_process';
 import fs from 'fs';
 import Store from 'electron-store';
+import { PORTA, API_HEALTH } from './config.js';
 import * as logger from './logger';
 
 // O bundle gerado fica em frontend/dist; os assets estáticos
@@ -18,6 +19,12 @@ const REPO_ROOT = path.join(FRONTEND_DIR, '..');
 const store = new Store({
     name: 'user-preferences'
 });
+
+// Dados órfãos: recents.ts escrevia a chave "recentFeatures" e foi
+// removido (e3c6d91), mas o valor continua no user-preferences.json de
+// quem usou a versão antiga — ninguém lê. Apaga a cada início (no-op
+// quando ausente, barato).
+store.delete('recentFeatures');
 
 let mainWindow: BrowserWindow | null = null;
 let splashWindow: BrowserWindow | null = null;
@@ -117,7 +124,7 @@ function createMainWindow(): void {
 
 // Health check do backend
 async function waitForBackend(maxAttempts = 30, intervalMs = 500): Promise<boolean> {
-    const url = 'http://127.0.0.1:5000/api/health';
+    const url = API_HEALTH;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
         try {
             const response = await fetch(url);
@@ -141,7 +148,7 @@ function startBackend(): void {
 
     const env: NodeJS.ProcessEnv = {
         ...process.env,
-        PORT: '5000',
+        PORT: PORTA,
         // Backend grava o log no mesmo diretório do Electron
         CREMEPE_LOG_DIR: app.getPath('logs'),
     };
@@ -190,10 +197,11 @@ function getBackendPath(): { cmd: string; args: string[]; isPython: boolean } {
 }
 
 // Dev: um backend já servindo a porta (ex.: `npm run start-backend`
-// concorrente) é reutilizado — evita o segundo processo brigando por5000
+// concorrente) é reutilizado - evita o segundo processo brigando pela
+// porta (definida em frontend/config.json)
 async function backendAlreadyRunning(): Promise<boolean> {
     try {
-        const res = await fetch('http://127.0.0.1:5000/api/health', {
+        const res = await fetch(API_HEALTH, {
             signal: AbortSignal.timeout(800),
         });
         return res.ok;
@@ -210,7 +218,7 @@ app.whenReady().then(async () => {
 
     createSplashWindow();
     if (!app.isPackaged && (await backendAlreadyRunning())) {
-        logger.log('Backend já ativo em 127.0.0.1:5000 — reutilizando');
+        logger.log(`Backend já ativo em 127.0.0.1:${PORTA} - reutilizando`);
     } else {
         startBackend();
     }

@@ -16,6 +16,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const USER_DATA_DIR = path.join(os.tmpdir(), 'cremepe-smoke-userdata');
 // Screenshots por página para inspeção visual
 const SHOT_DIR = path.join(os.tmpdir(), 'cremepe-shots');
+// Fonte única da porta (frontend/config.json) — a mesma que o app usa,
+// então o smoke acompanha sozinho se ela mudar.
+const { porta: PORTA } = require('../frontend/config.json');
+const HEALTH_URL = `http://127.0.0.1:${PORTA}/api/health`;
 
 /**
  * Escolhe uma porta LIVRE para o CDP do smoke.
@@ -59,7 +63,7 @@ async function waitForHealth(timeoutMs) {
     while (Date.now() - t0 < timeoutMs) {
         try {
             const r = await new Promise((resolve, reject) => {
-                const req = http.get('http://127.0.0.1:5000/api/health', (res) => {
+                const req = http.get(HEALTH_URL, (res) => {
                     let d = '';
                     res.on('data', (c) => (d += c));
                     res.on('end', () => resolve(res.statusCode));
@@ -686,6 +690,23 @@ function cleanup() {
             }
         }
 
+        // ===== Auto-ocultação da barra de resultado =====
+        // A barra oferece ações e some sozinha (pausa com o mouse em
+        // cima). O TTL vem do atributo data-auto-hide: encurtado aqui
+        // para o teste não esperar os12s reais. Dispara uma2a compress
+        // (entradas ainda preenchidas) para a barra reaparecer.
+        await evaluate("document.getElementById('result-bar').dataset.autoHide = '1200'");
+        await evaluate("document.getElementById('btn-compress').click()");
+        const barApareceu = await waitFor(
+            "document.getElementById('result-bar')?.style.display === 'block'", 15000);
+        const barSumiu = !!barApareceu && await waitFor(
+            "document.getElementById('result-bar').style.display === 'none'", 8000);
+        if (!barApareceu || !barSumiu) {
+            exceptions.push(`result-bar: auto-ocultacao (apareceu=${barApareceu}, sumiu=${barSumiu})`);
+        } else {
+            console.log('result-bar: auto-oculta sozinha, sem clique OK');
+        }
+
         // ===== Aviso não-bloqueante (substitui alert()) =====
         // alert() no Electron é SÍNCRONO e congela a UI até o clique no
         // modal. Aqui a prova é o aviso SUMIR SOZINHO, sem nenhum clique
@@ -945,6 +966,21 @@ function cleanup() {
             exceptions.push(`csp: meta=${cspProbe.meta} inlineExecutou=${cspProbe.ran}`);
         } else {
             console.log('csp: ativo — script inline injetado bloqueado OK');
+        }
+
+        // A porta do CSP (connect-src) é CONTROLE DE SEGURANÇA e fica
+        // explícita no index.html — não é gerada de config.json. Aqui se
+        // confere que as duas batem: esquecer de atualizar o CSP quebra
+        // o gate em vez de quebrar em silêncio (fetch bloqueado).
+        const cspPorta = await evaluate(`(() => {
+            const m = document.querySelector('meta[http-equiv="Content-Security-Policy"]');
+            const hit = m && m.content.match(/127\\.0\\.0\\.1:(\\d+)/);
+            return hit ? parseInt(hit[1], 10) : null;
+        })()`);
+        if (cspPorta !== PORTA) {
+            exceptions.push(`csp: porta ${cspPorta} != config.json ${PORTA}`);
+        } else {
+            console.log(`csp: porta ${cspPorta} bate com config.json OK`);
         }
 
         // Erros de console (CSP, rede, runtime) viram falha —

@@ -14,7 +14,8 @@
  * A barra NÃO some ao trocar de tela (diferente da barra de arquivo
  * gerado): ela é rede de segurança global, não detalhe de uma tela.
  */
-import { API_BASE, aposPost } from './api.js';
+import { aposPost } from './api.js';
+import { API_BASE } from '../config.js';
 import { Atividades } from './activities.js';
 
 type Espec = { rotulo: string; conta: (d: any) => number };

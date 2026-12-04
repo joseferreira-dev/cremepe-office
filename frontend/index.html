@@ -70,8 +70,11 @@
             <!-- Barra de resultado: preenchida pelo api.ts quando a
                  resposta traz output_path — oferece abrir/copiar o
                  arquivo gerado (antes o caminho só ia para o log e o
-                 usuario digitava à mão em outro lugar). -->
-            <div id="result-bar" style="display:none;">
+                 usuario digitava à mão em outro lugar).
+                 data-auto-hide: TTL em ms da auto-ocultação (pausa
+                 enquanto o mouse está em cima); o smoke o encurta para
+                 testar sem esperar. -->
+            <div id="result-bar" data-auto-hide="12000" style="display:none;">
                 <div class="card">
                     <div class="card-body">
                         <div class="flex flex-wrap items-center gap-3">

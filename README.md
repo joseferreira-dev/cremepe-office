@@ -91,7 +91,9 @@ Aplicação desktop para gerenciamento de arquivos, PDFs, documentos Word e plan
 > Se o backend já estiver no ar (ex.: dois terminais), o Electron o
 > reutiliza em vez de subir uma segunda instância.
 
-> **Nota**: O frontend espera o backend rodando em `http://127.0.0.1:5000` (somente localhost). Certifique‑se de que a porta esteja livre.
+> **Nota**: O frontend espera o backend em `http://127.0.0.1:5000`
+> (somente localhost) — a porta vem de `frontend/config.json`, a fonte
+> única. Certifique‑se de que a porta esteja livre.
 >
 > **Debug**: por padrão o backend sobe **sem** debug (mais seguro e sem reloader). Para desenvolvimento com auto‑reload e debugger, use:
 > ```bash
@@ -150,6 +152,11 @@ e os bundles ficam versionados em `frontend/dist/` (`index.html` carrega
 > usam `aviso()` (`frontend/js/toast.ts`): aparecem no canto superior
 > direito e se ocultam sozinhos, com `role="alert"` para leitores de
 > tela. O smoke prova isso exigindo que o aviso **desapareça sem clique**.
+>
+> A **barra de resultado** (arquivo gerado) também se auto-oculta após
+> 12 s — pausando enquanto o mouse está em cima, para nunca sumir no
+> meio de um click. O TTL fica no atributo `data-auto-hide` do
+> `index.html` (o smoke o encurta para testar sem esperar).
 
 ```bash
 npm run typecheck      # tsc --noEmit (0 erros = ok)
@@ -292,7 +299,10 @@ O instalador final (`.exe`) inclui o frontend Electron, o backend Python empacot
 - **O instalador não inicia o backend**: Verifique se o `backend.exe` foi copiado para `resources/` dentro do app instalado. O caminho usado em `frontend/main.ts` (`process.resourcesPath`) deve apontar para o local correto.
 - **OCR diz que o Tesseract não foi encontrado**: no app instalado a pasta `resources/tesseract/` deveria existir (instalação incompleta — refaça o build); em desenvolvimento rode `npm run build:tesseract`. Quem já tem o Tesseract instalado no sistema continua funcionando como alternativa.
 - **`build:tesseract` falha com "7-Zip nao encontrado"**: instale o 7‑Zip ou defina `SEVEN_ZIP` apontando para o `7z.exe`. (O instalador do Tesseract pediria elevação de administrador; extrair com 7‑Zip evita isso.)
-- **Porta 5000 em uso**: O backend usa a porta 5000 por padrão. Se houver conflito, altere a variável `PORT` no código ou no ambiente.
+- **Porta 5000 em uso**: a porta é definida em **`frontend/config.json`**
+  (fonte única — o Electron, o `start-backend` e o smoke leem dali). Troque
+  `porta` ali; o `PORT` do Python é só o default do servidor e é sobrescrito
+  pelo Electron.
 
 ---
 
