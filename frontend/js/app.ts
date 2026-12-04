@@ -6,6 +6,7 @@ import { PDFModule } from './modules/pdf/index.js';
 import { WordModule } from './modules/word/index.js';
 import { Contexto } from './contexto.js';
 import { initGlobalSearch } from './search.js';
+import { initUndo } from './undo.js';
 
 // pdf.js carrega como script clássico (vendor/pdf.min.js); o worker
 // local é configurado aqui para que o index.html não precise de script
@@ -119,6 +120,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Busca global (campo no sidebar + Ctrl+K)
     initGlobalSearch();
+
+    // Desfazer de operações destrutivas (hook no api.ts + botões da barra)
+    initUndo();
 
     // ====== ÍCONES LUCIDE ======
     // Converte <i data-lucide> em <svg> após cada render. A chamada

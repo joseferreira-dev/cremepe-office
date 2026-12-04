@@ -1,7 +1,9 @@
 """Fixtures da suíte pytest.
 
-CRÍTICO: CREMEPE_LOG_DIR é definido ANTES de importar o app — o logging
-é configurado no import de app.py e usa esse diretorio.
+CRÍTICO: CREMEPE_LOG_DIR e CREMEPE_JOURNAL_DIR são definidos ANTES de
+importar o app — o logging é configurado no import de app.py e o diário
+de operações destrutivas usa o mesmo tipo de diretório por plataforma
+(sem isso, testes de rename escreveriam no diário REAL do usuário).
 """
 import os
 import tempfile
@@ -9,6 +11,8 @@ from pathlib import Path
 
 # Diretorio de log da sessao, definido antes do primeiro import do app
 os.environ["CREMEPE_LOG_DIR"] = tempfile.mkdtemp(prefix="cremepe-tests-log-")
+# Diário de undo isolado (ver backend/utils/journal.py)
+os.environ["CREMEPE_JOURNAL_DIR"] = tempfile.mkdtemp(prefix="cremepe-tests-journal-")
 
 import pytest  # noqa: E402
 from app import app as flask_app  # noqa: E402  (pythonpath=backend do pyproject)

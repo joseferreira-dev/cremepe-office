@@ -1,8 +1,35 @@
-const API_BASE = 'http://127.0.0.1:5000/api';
+// Exportado para undo.ts (barra de desfazer) reusar a mesma URL base —
+// sem isso seria um novo ponto com a porta5000 hardcoded (já há3).
+export const API_BASE = 'http://127.0.0.1:5000/api';
 
 import { Atividades } from './activities.js';
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Hooks executados após um POST concluído com sucesso.
+ *
+ * Existe para que módulos de UI (undo.ts) possam reagir a uma operação
+ * SEM api.ts importá-los — o ciclo de imports quebraria o módulo no
+ * navegador. Quem quer observar, chama `aposPost(hook)` no seu load.
+ */
+type HookAposPost = (endpoint: string, data: any) => void;
+const hooksAposPost: HookAposPost[] = [];
+
+export function aposPost(hook: HookAposPost): void {
+    hooksAposPost.push(hook);
+}
+
+function dispararHooks(endpoint: string, data: any): void {
+    for (const hook of hooksAposPost) {
+        try {
+            hook(endpoint, data);
+        } catch (erro) {
+            // Um hook defeituoso nunca pode derrubar a operação principal.
+            console.error('Hook pós-operção falhou:', erro);
+        }
+    }
+}
 
 /**
  * Acompanha um job do backend (POSTs respondem 202 {job_id}).
@@ -34,7 +61,7 @@ function assertSuccessEnvelope(data: unknown): void {
 let activeJobId: string | null = null;
 
 // Contrato dos jobs/respostas: `any` deliberado na fronteira HTTP — o
-// shape e validado pela auditoria funcional (48/48) e pelos testes do
+// shape e validado pela auditoria funcional (49/49) e pelos testes do
 // backend; tipar aqui seria duplicar o contrato Flask em TS.
 async function pollJob(jobId: string): Promise<any> {
     const bar = document.querySelector('.progress-bar');
@@ -122,6 +149,8 @@ function resumoDaOperacao(data: unknown): string {
 function devoRegistrar(endpoint: string): boolean {
     if (/^\/health$|^\/jobs\//.test(endpoint)) return false;
     if (/preview$/.test(endpoint)) return false;
+    // o desfazer registra a própria atividade (com contagem restaurada)
+    if (/\/undo-last$/.test(endpoint)) return false;
     if (/^\/pdf\/info$|^\/files\/list$|^\/excel\/read$/.test(endpoint)) return false;
     return true;
 }
@@ -140,6 +169,7 @@ async function apiRequest(endpoint: string, method = 'GET', body: unknown = null
             try {
                 const resultado = await pollJob(data.job_id);
                 mostrarResultado(resultado);
+                dispararHooks(endpoint, resultado);
                 if (devoRegistrar(endpoint)) {
                     void Atividades.registrar(resumoDaOperacao(resultado), true);
                 }
@@ -150,6 +180,7 @@ async function apiRequest(endpoint: string, method = 'GET', body: unknown = null
         }
         assertSuccessEnvelope(data);
         mostrarResultado(data);
+        dispararHooks(endpoint, data);
         if (devoRegistrar(endpoint)) {
             void Atividades.registrar(resumoDaOperacao(data), true);
         }

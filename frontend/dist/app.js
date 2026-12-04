@@ -119,6 +119,19 @@ var Atividades = {
 // frontend/js/api.ts
 var API_BASE = "http://127.0.0.1:5000/api";
 var sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+var hooksAposPost = [];
+function aposPost(hook) {
+  hooksAposPost.push(hook);
+}
+function dispararHooks(endpoint, data) {
+  for (const hook of hooksAposPost) {
+    try {
+      hook(endpoint, data);
+    } catch (erro) {
+      console.error("Hook p\xF3s-oper\xE7\xE3o falhou:", erro);
+    }
+  }
+}
 function assertSuccessEnvelope(data) {
   const ok = data !== null && typeof data === "object" && data.success === true;
   if (!ok) {
@@ -188,6 +201,7 @@ function resumoDaOperacao(data) {
 function devoRegistrar(endpoint) {
   if (/^\/health$|^\/jobs\//.test(endpoint)) return false;
   if (/preview$/.test(endpoint)) return false;
+  if (/\/undo-last$/.test(endpoint)) return false;
   if (/^\/pdf\/info$|^\/files\/list$|^\/excel\/read$/.test(endpoint)) return false;
   return true;
 }
@@ -204,6 +218,7 @@ async function apiRequest(endpoint, method = "GET", body = null) {
       try {
         const resultado = await pollJob(data.job_id);
         mostrarResultado(resultado);
+        dispararHooks(endpoint, resultado);
         if (devoRegistrar(endpoint)) {
           void Atividades.registrar(resumoDaOperacao(resultado), true);
         }
@@ -214,6 +229,7 @@ async function apiRequest(endpoint, method = "GET", body = null) {
     }
     assertSuccessEnvelope(data);
     mostrarResultado(data);
+    dispararHooks(endpoint, data);
     if (devoRegistrar(endpoint)) {
       void Atividades.registrar(resumoDaOperacao(data), true);
     }
@@ -5310,11 +5326,11 @@ Motores: ${motores.join(", ")}`
     });
   }
   /** Preenche o painel de resultado (stats + texto). */
-  mostrarResultado(titulo, r, texto) {
+  mostrarResultado(titulo, r, texto2) {
     document.getElementById("ocr-result-title").textContent = titulo;
     const stats = [
       `${r.pages ?? "?"} p\xE1gina(s)`,
-      `${r.chars ?? texto.length} caractere(s)`
+      `${r.chars ?? texto2.length} caractere(s)`
     ];
     if (r.motores) {
       for (const [k, v] of Object.entries(r.motores)) {
@@ -5327,7 +5343,7 @@ Motores: ${motores.join(", ")}`
       }
     }
     document.getElementById("ocr-stats").innerHTML = stats.map((t) => `<span class="badge">${escapeHtml(String(t))}</span>`).join("");
-    document.getElementById("ocr-texto").textContent = texto;
+    document.getElementById("ocr-texto").textContent = texto2;
     document.getElementById("ocr-result").style.display = "block";
   }
 };
@@ -7736,6 +7752,97 @@ function initGlobalSearch() {
   });
 }
 
+// frontend/js/undo.ts
+var DESTRUTIVAS = {
+  "/files/rename": {
+    rotulo: "Renomear em Lote",
+    conta: (d) => Number(d.renamed_count) || 0
+  },
+  "/files/rename-by-content": {
+    rotulo: "Renomear por Conte\xFAdo",
+    conta: (d) => Array.isArray(d.renamed) ? d.renamed.length : 0
+  },
+  "/files/organize": {
+    rotulo: "Organizar por Extens\xE3o",
+    conta: (d) => Number(d.processed_count) || 0
+  },
+  "/files/sync": {
+    rotulo: "Sincronizar Pastas",
+    conta: (d) => (Number(d.copied) || 0) + (Number(d.removed) || 0)
+  }
+};
+var $ = (id) => document.getElementById(id);
+function esconder() {
+  const bar = $("undo-bar");
+  if (bar) bar.style.display = "none";
+}
+function texto(seletor, valor) {
+  const el = $(seletor);
+  if (el) el.textContent = valor;
+}
+function mostrar(rotulo, n) {
+  const bar = $("undo-bar");
+  if (!bar) return;
+  texto("undo-label", `${rotulo} \u2014 ${n} ${n === 1 ? "arquivo alterado" : "arquivos alterados"}`);
+  texto("undo-hint", "Desfaz a \xFAltima opera\xE7\xE3o registrada.");
+  const btn = $("undo-go");
+  if (btn) {
+    btn.disabled = false;
+    btn.style.display = "";
+  }
+  bar.style.display = "block";
+}
+function aoConcluir(endpoint, data) {
+  const spec = DESTRUTIVAS[endpoint];
+  if (!spec) return;
+  const n = spec.conta(data);
+  if (n > 0) mostrar(spec.rotulo, n);
+}
+async function desfazer() {
+  const btn = $("undo-go");
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i data-lucide="loader-2"></i> Desfazendo\u2026';
+  }
+  try {
+    const resposta = await fetch(`${API_BASE}/files/undo-last`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" }
+    });
+    const r = await resposta.json();
+    if (!resposta.ok || r.success !== true) {
+      throw new Error(r.error || "N\xE3o foi poss\xEDvel desfazer");
+    }
+    const total = Number(r.total) || 0;
+    const feitos = Number(r.restaurados) || 0;
+    const erros = Array.isArray(r.erros) ? r.erros : [];
+    if (r.ok) {
+      texto("undo-label", `Desfeito: ${feitos} de ${total} restaurados.`);
+      texto("undo-hint", erros.length ? erros.slice(0, 3).join(" \xB7 ") : "");
+      if (btn) btn.style.display = "none";
+      void Atividades.registrar(`Desfez (${feitos}/${total})`, true);
+    } else {
+      texto("undo-label", `Desfazer parcial: ${feitos} de ${total} restaurados.`);
+      texto("undo-hint", erros.slice(0, 3).join(" \xB7 ") || "Tente novamente.");
+      void Atividades.registrar(`Desfazer parcial (${feitos}/${total})`, false);
+    }
+  } catch (erro) {
+    texto("undo-hint", erro instanceof Error ? erro.message : String(erro));
+    void Atividades.registrar("Falha ao desfazer", false);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i data-lucide="undo-2"></i> Desfazer';
+      if (window.lucide) window.lucide.createIcons();
+    }
+  }
+}
+function initUndo() {
+  aposPost(aoConcluir);
+  $("undo-go")?.addEventListener("click", () => void desfazer());
+  $("undo-close")?.addEventListener("click", esconder);
+}
+
 // frontend/js/app.ts
 if (window.pdfjsLib) {
   window.pdfjsLib.GlobalWorkerOptions.workerSrc = "vendor/pdf.worker.min.js";
@@ -7814,6 +7921,7 @@ ${r.error || "erro desconhecido"}`);
   });
   window.navigateTo("home");
   initGlobalSearch();
+  initUndo();
   let iconsPending = false;
   function renderIcons() {
     if (iconsPending) return;

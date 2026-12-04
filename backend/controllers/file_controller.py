@@ -270,6 +270,7 @@ class FileController:
         files = [f for f in files if f.is_file() and not f.name.startswith('.')]
 
         processed = 0
+        entradas = []  # rastro para o desfazer (diário)
         for idx, file_path in enumerate(files, 1):
             report_progress(idx, len(files))
             ext = file_path.suffix.lower()
@@ -301,6 +302,7 @@ class FileController:
                 shutil.copy2(str(file_path), str(dest_file))
             else:
                 shutil.move(str(file_path), str(dest_file))
+                entradas.append({"de": str(file_path), "para": str(dest_file)})
             processed += 1
 
         # Excluir pastas vazias (se solicitado)
@@ -315,6 +317,10 @@ class FileController:
                         os.rmdir(root)
                 except OSError:
                     pass
+
+        if entradas:
+            from utils.journal import registrar
+            registrar("organize", entradas)
 
         return processed
 
@@ -392,6 +398,7 @@ class FileController:
         files = [f for f in files if f.is_file() and not f.name.startswith('.')]
 
         result = {'renamed': [], 'errors': [], 'skipped': []}
+        entradas = []  # rastro para o desfazer (diário)
         for idx, file_path in enumerate(files, 1):
             report_progress(idx, len(files))
             ext = file_path.suffix.lower()
@@ -437,11 +444,16 @@ class FileController:
                 try:
                     os.rename(str(file_path), str(new_full))
                     result['renamed'].append({'original': str(file_path), 'new': str(new_full)})
+                    entradas.append({'de': str(file_path), 'para': str(new_full)})
                 except Exception as e:
                     result['errors'].append({'file': str(file_path), 'error': str(e)})
 
+        if entradas:
+            from utils.journal import registrar
+            registrar("rename-by-content", entradas)
+
         return result
-    
+
     def set_attributes(
         self,
         dir_path: str,
@@ -540,6 +552,11 @@ class FileController:
         """Sincroniza pastas."""
         return sync_folders(source_dir, target_dir, recursive, include_hidden, compare_by_hash, action)
     
+    def undo_last(self):
+        """Desfaz a última operação destrutiva registrada no diário."""
+        from utils.journal import desfazer
+        return desfazer()
+
     def archive_compress(
         self,
         source_paths: List[str],

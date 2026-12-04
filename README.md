@@ -24,6 +24,8 @@ Aplicação desktop para gerenciamento de arquivos, PDFs, documentos Word e plan
 - Compactar e extrair arquivos (ZIP, 7z, RAR, TAR)
 - Gerenciar atributos de arquivos (datas, permissões, oculto, etc.)
 - Extrair imagens e texto de documentos/PDFs
+- **Desfazer a última operação destrutiva** (renomear, renomear por
+  conteúdo, organizar por extensão, sincronizar pastas)
 
 > **Conversões Word**: `txt` e `html` a partir de `.docx` funcionam **sem** o
 > Microsoft Word (conversão pura em Python, com tabelas e títulos). As
@@ -35,6 +37,17 @@ Aplicação desktop para gerenciamento de arquivos, PDFs, documentos Word e plan
 > progresso real é consultado em `GET /api/jobs/<id>` (a UI anima a barra de
 > progresso com o percentual reportado). Validação de campos continua
 > `400` imediato, antes de criar o job.
+
+> **Desfazer**: operações que alteram arquivos reais gravam um rastro em
+> `LOCALAPPDATA/CREMEPE Office/journal.json` (override
+> `CREMEPE_JOURNAL_DIR`) e a UI mostra uma **barra de desfazer** que
+> persiste ao trocar de tela. `POST /api/files/undo-last` restaura os
+> nomes/movimentações; no **sync**, tudo que seria substituído ou removido
+> é copiado para a pasta de backup **antes** — a regra é *nunca destruir
+> sem conseguir guardar*. Um desfazer parcial guarda o que restou e pode
+> ser repetido. O diário guarda as **50** operações mais recentes; os
+> backups são apagados ao concluir o desfazer e podados junto com as
+> operações descartadas (senão cresceriam sem limite no disco).
 
 ---
 
@@ -165,7 +178,7 @@ Roda as **8 etapas em ordem, parando no primeiro erro** (~2 min):
 | 5 | `check:classes` | toda classe de template existe no CSS |
 | 6 | `smoke (UI)` | Electron real via CDP (`scripts/smoke_nav.js`) |
 | 7 | `pytest` | suíte do backend |
-| 8 | `audit funcional` | `scripts/audit_functional.py` — reporta o **48/48** |
+| 8 | `audit funcional` | `scripts/audit_functional.py` — reporta o **49/49** |
 
 O `scripts/audit_functional.py` exercita **todas** as funcionalidades da
 API com dados reais (fixtures próprias + validação do efeito no disco).

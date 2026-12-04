@@ -97,6 +97,32 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Barra de desfazer: aparece após operações que alteram
+                 arquivos reais (rename/organize/sync). Diferente da barra
+                 de resultado, NÃO some ao trocar de tela — é rede de
+                 segurança global. Preenchida por undo.ts. -->
+            <div id="undo-bar" style="display:none;">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="flex flex-wrap items-center gap-3">
+                            <div class="min-w-0 grow">
+                                <div class="text-xs font-semibold tracking-wider text-zinc-500 uppercase">Desfazer</div>
+                                <div id="undo-label" class="text-sm text-zinc-800"></div>
+                                <div id="undo-hint" class="text-xs text-zinc-500"></div>
+                            </div>
+                            <div class="flex shrink-0 gap-2">
+                                <button class="btn btn-outline-secondary btn-sm" id="undo-go">
+                                    <i data-lucide="undo-2"></i> Desfazer
+                                </button>
+                                <button class="btn btn-outline-secondary btn-sm" id="undo-close" title="Fechar">
+                                    <i data-lucide="x"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </main>
     </div>
 

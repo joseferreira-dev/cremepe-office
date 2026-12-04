@@ -245,6 +245,18 @@ def sync_directories(data):
     )
     return jsonify({"success": True, **result}), 200
 
+@file_bp.route('/undo-last', methods=['POST'])
+def undo_last():
+    """Desfaz a última operação destrutiva (rename/move/sync).
+
+    Sem parâmetros: o diário guarda a última ação ainda não desfeita.
+    Sempre200 com o resultado — "nada a desfazer" não é erro de rede,
+    o frontend decide o que mostrar com `ok`/`restaurados`.
+    """
+    result = controller.undo_last()
+    return jsonify({"success": True, **result}), 200
+
+
 @file_bp.route('/compress', methods=['POST'])
 @require('source_paths', 'output_path')
 @as_job()

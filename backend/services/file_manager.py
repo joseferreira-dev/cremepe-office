@@ -128,6 +128,7 @@ def rename_files_in_batch(
     renamed_count = 0
     total = len(file_paths)
     counter = start_number
+    entradas = []  # rastro para o desfazer (diário)
 
     for idx, file_path in enumerate(file_paths):
         path = Path(file_path)
@@ -189,7 +190,12 @@ def rename_files_in_batch(
                 i += 1
 
         path.rename(new_path)
+        entradas.append({"de": str(path), "para": str(new_path)})
         renamed_count += 1
         report_progress(idx + 1, total)
+
+    if entradas:
+        from utils.journal import registrar
+        registrar("rename", entradas)
 
     return renamed_count

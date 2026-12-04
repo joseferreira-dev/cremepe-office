@@ -12,7 +12,7 @@
 //   5 check:classes  classes dos templates existem no CSS gerado
 //   6 smoke          UI real em Electron (CDP)
 //   7 pytest         suite do backend
-//   8 audit          auditoria funcional48/48 (scripts/audit_functional.py)
+//   8 audit          auditoria funcional49/49 (scripts/audit_functional.py)
 const { spawnSync } = require('child_process');
 const { existsSync } = require('fs');
 const path = require('path');

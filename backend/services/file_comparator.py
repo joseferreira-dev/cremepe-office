@@ -142,12 +142,14 @@ def sync_folders(
             'mirror' remove arquivos que estão apenas no destino.
     Retorna resumo das operações.
     """
-    comparison = compare_folders(source_dir, target_dir, recursive, include_hidden, compare_by_hash)
-
-    source_path = Path(source_dir)
+    # O destino pode ainda não existir (sync para pasta nova): cria ANTES
+    # de comparar, senão scan_directory derruba a operação.
     target_path = Path(target_dir)
     target_path.mkdir(parents=True, exist_ok=True)
 
+    comparison = compare_folders(source_dir, target_dir, recursive, include_hidden, compare_by_hash)
+
+    source_path = Path(source_dir)
     copied = 0
     removed = 0
     skipped = 0
@@ -157,6 +159,14 @@ def sync_folders(
     sync_total = len(to_copy) + len(to_remove)
     sync_done = 0
 
+    # Rastro para o desfazer (diário): arquivos CRIADOS no destino
+    # (desfazer apaga) e os SUBSTITUIDOS/REMOVIDOS (guardados em backup
+    # ANTES — regra: nunca destruir sem conseguir guardar).
+    from utils.journal import novo_id
+    op_id = novo_id()
+    criados: List[str] = []
+    backup: List[Dict] = []
+
     # Copiar arquivos novos ou modificados para destino
     for rel_path in to_copy:
         sync_done += 1
@@ -165,6 +175,16 @@ def sync_folders(
         dest_file = target_path / rel_path
         dest_file.parent.mkdir(parents=True, exist_ok=True)
         try:
+            if dest_file.exists():
+                from utils.journal import guardar_backup
+                copia = guardar_backup(dest_file, op_id)
+                if copia is None:
+                    # sem backup não há como desfazer -> não destrói
+                    skipped += 1
+                    continue
+                backup.append({"origem": copia, "destino": str(dest_file)})
+            else:
+                criados.append(str(dest_file))
             shutil.copy2(str(src_file), str(dest_file))
             copied += 1
         except Exception:
@@ -178,6 +198,12 @@ def sync_folders(
             dest_file = target_path / rel_path
             try:
                 if dest_file.exists():
+                    from utils.journal import guardar_backup
+                    copia = guardar_backup(dest_file, op_id)
+                    if copia is None:
+                        skipped += 1
+                        continue
+                    backup.append({"origem": copia, "destino": str(dest_file)})
                     dest_file.unlink()
                     removed += 1
             except Exception:
@@ -192,6 +218,10 @@ def sync_folders(
                     os.rmdir(root)
             except OSError:
                 pass
+
+    if criados or backup:
+        from utils.journal import registrar
+        registrar("sync", [], criados=criados, backup=backup, op_id=op_id)
 
     return {
         'copied': copied,

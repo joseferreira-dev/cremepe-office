@@ -1,0 +1,284 @@
+"""Diário de operações destrutivas — permite desfazer a última ação.
+
+Por que existe: "Renomear em Lote", "Organizar por Extensão" e
+"Sincronizar Pastas" alteram arquivos REAIS do usuário. Sem rastro, um
+clique errado é definitivo.
+
+Modelo:
+  - rename/move  -> entradas [{"de": original, "para": novo}]; desfazer
+                    renomeia de volta (zero custo de disco)
+  - sync         -> tambem guarda o que foi CRIADO no destino (desfazer
+                    apaga) e o que foi SUBSTITUIDO/REMOVIDO, que e
+                    copiado para a pasta de backup antes (desfazer
+                    restaura)
+
+O diário NUNCA pode derrubar a operação principal: falhas de I/O viram
+warning no log e são engolidas.
+
+Diretório: mesma base do logger (LOCALAPPDATA/CREMEPE Office no
+Windows), com override CREMEPE_JOURNAL_DIR para os testes isolarem.
+"""
+import json
+import logging
+import os
+import re
+import shutil
+import sys
+import tempfile
+from datetime import datetime
+from pathlib import Path
+from typing import Dict, List, Optional
+
+log = logging.getLogger(__name__)
+
+ARQUIVO = "journal.json"
+MAX_OPS = 50            # operações guardadas (mais antigas descartam)
+MAX_ENTRADAS = 5000     # limite por operação (segurança)
+
+
+def _dir() -> Path:
+    """Diretório do diário (mesma convenção do logger)."""
+    override = os.environ.get("CREMEPE_JOURNAL_DIR")
+    if override:
+        raiz = Path(override)
+    elif sys.platform == "win32":
+        base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+        raiz = Path(base) / "CREMEPE Office"
+    else:
+        base = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
+        raiz = Path(base) / "cremepe-office"
+    try:
+        raiz.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        raiz = Path(tempfile.gettempdir()) / "cremepe-office-journal"
+        raiz.mkdir(parents=True, exist_ok=True)
+    return raiz
+
+
+def _caminho() -> Path:
+    return _dir() / ARQUIVO
+
+
+def _ler() -> list:
+    p = _caminho()
+    if not p.exists():
+        return []
+    try:
+        dados = json.loads(p.read_text(encoding="utf-8"))
+        return dados if isinstance(dados, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def _gravar(ops: list) -> None:
+    try:
+        _caminho().write_text(
+            json.dumps(ops[-MAX_OPS:], ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+    except OSError as e:
+        log.warning("journal: nao gravou (%s)", e)
+        return
+    _podar_backups({o.get("id") for o in ops[-MAX_OPS:]})
+
+
+def _podar_backups(vivos: set) -> None:
+    """Apaga pastas de backup de operações já descartadas do diário.
+
+    Sem isto os backups do sync cresceriam SEM LIMITE no disco: o diário
+    guarda MAX_OPS operações, então só as pastas dessas sobrevivem.
+    """
+    raiz = _dir() / "backup"
+    try:
+        filhos = list(raiz.iterdir())
+    except OSError:
+        return
+    for p in filhos:
+        if p.name not in vivos:
+            shutil.rmtree(p, ignore_errors=True)
+
+
+def registrar(operacao: str, entradas: List[Dict], criados: Optional[List[str]] = None,
+              backup: Optional[List[Dict]] = None, op_id: Optional[str] = None) -> str:
+    """Registra uma operação destrutiva e devolve o id dela.
+
+    entradas: [{"de": original, "para": novo}] — rename/move (desfazer
+              renomeia de volta)
+    criados : caminhos criados no destino pelo sync (desfazer apaga)
+    backup  : [{"origem": caminho_no_backup, "destino": original}] —
+              arquivos substituídos/removidos, copiados antes (desfazer
+              restaura)
+    op_id   : id pré-existente (o sync gera o id ANTES, para a pasta de
+              backup, e reutiliza aqui — senão diário e backup não batem)
+    """
+    ops = _ler()
+    op_id = op_id or novo_id()
+    ops.append({
+        "id": op_id,
+        "operacao": operacao,
+        "quando": datetime.now().isoformat(timespec="seconds"),
+        "desfeito": False,
+        "entradas": (entradas or [])[:MAX_ENTRADAS],
+        "criados": (criados or [])[:MAX_ENTRADAS],
+        "backup": (backup or [])[:MAX_ENTRADAS],
+    })
+    _gravar(ops)
+    return op_id
+
+
+def novo_id() -> str:
+    """Id de operação seguro para nome de pasta no Windows.
+
+    '%Y%m%d-%H%M%S' não tem ':' (ilegal em nome de arquivo no Windows).
+    """
+    return datetime.now().strftime("%Y%m%d-%H%M%S")
+
+
+def _seguro(op_id: str) -> str:
+    """Sanitiza um op_id vindo de fora (nunca quebrar por caractere ilegal)."""
+    return re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", op_id) or "op"
+
+
+def guardar_backup(destino: Path, op_id: str) -> Optional[str]:
+    """Copia `destino` para a pasta de backup da operação.
+
+    Chamado ANTES de sobrescrever/apagar no sync — é o que torna o
+    desfazer possível. Devolve o caminho no backup, ou None em falha
+    (quem chama deve ENTÃO pular a destruição: nunca destruir sem
+    conseguir guardar).
+
+    Estrutura plana com índice (0001_nome.ext) para evitar colisão de
+    nomes vindos de pastas diferentes; o caminho original fica registrado
+    no diário.
+    """
+    try:
+        pasta = _dir() / "backup" / _seguro(op_id)
+        pasta.mkdir(parents=True, exist_ok=True)
+        n = len(list(pasta.iterdir())) + 1
+        alvo = pasta / f"{n:04d}_{destino.name}"
+        tentativa = 1
+        while alvo.exists():
+            alvo = pasta / f"{n:04d}_{tentativa}_{destino.name}"
+            tentativa += 1
+        shutil.copy2(str(destino), str(alvo))
+        return str(alvo)
+    except OSError as e:
+        log.warning("journal: backup falhou para %s (%s)", destino, e)
+        return None
+
+
+def limpar_backups(op_id: str) -> None:
+    """Remove a pasta de backup de uma operação já desfeita."""
+    shutil.rmtree(_dir() / "backup" / _seguro(op_id), ignore_errors=True)
+
+
+def ultima_pendente() -> Optional[Dict]:
+    """Última operação ainda não desfeita (com algo a desfazer)."""
+    for op in reversed(_ler()):
+        if op.get("desfeito"):
+            continue
+        if op.get("entradas") or op.get("criados") or op.get("backup"):
+            return op
+    return None
+
+
+def atualizar(op_id: str, entradas=None, criados=None, backup=None) -> None:
+    """Guarda o estado parcial após um desfazer pela metade."""
+    ops = _ler()
+    for op in ops:
+        if op.get("id") != op_id:
+            continue
+        if entradas is not None:
+            op["entradas"] = entradas
+        if criados is not None:
+            op["criados"] = criados
+        if backup is not None:
+            op["backup"] = backup
+        if not op.get("entradas") and not op.get("criados") and not op.get("backup"):
+            op["desfeito"] = True
+    _gravar(ops)
+
+
+def desfazer() -> Dict:
+    """Desfaz a última operação pendente.
+
+    Devolve {"ok", "restaurados", "total", "erros", "operacao"}.
+    Um desfazer PARCIAL atualiza o diário com o que restou, permitindo
+    nova tentativa — nunca marca como desfeito se algo ficou pendente.
+    """
+    op = ultima_pendente()
+    if not op:
+        return {"ok": False, "restaurados": 0, "total": 0,
+                "erros": ["Nenhuma operação para desfazer."], "operacao": None}
+
+    restaurados = 0
+    erros: List[str] = []
+    total = (len(op.get("entradas") or [])
+             + len(op.get("criados") or [])
+             + len(op.get("backup") or []))
+
+    #1) renames/moves: volta para o caminho original
+    restantes = []
+    for e in op.get("entradas") or []:
+        atual = Path(e["para"])
+        original = Path(e["de"])
+        if not atual.exists():
+            restantes.append(e)
+            erros.append(f"não encontrado: {atual}")
+            continue
+        if original.exists():
+            restantes.append(e)
+            erros.append(f"destino já ocupado: {original}")
+            continue
+        try:
+            atual.rename(original)
+            restaurados += 1
+        except OSError as exc:
+            restantes.append(e)
+            erros.append(f"{atual.name}: {exc}")
+
+    #2) arquivos criados pelo sync: apaga
+    restantes_criados = []
+    for caminho in op.get("criados") or []:
+        p = Path(caminho)
+        if not p.exists():
+            continue  # já não existe — nada a desfazer
+        try:
+            p.unlink()
+            restaurados += 1
+        except OSError as exc:
+            restantes_criados.append(caminho)
+            erros.append(f"{p.name}: {exc}")
+
+    #3) backup: restaura substituídos/removidos
+    restantes_backup = []
+    for b in op.get("backup") or []:
+        origem = Path(b["origem"])
+        destino = Path(b["destino"])
+        if not origem.exists():
+            restantes_backup.append(b)
+            erros.append(f"backup ausente: {origem}")
+            continue
+        try:
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            origem.replace(destino)
+            restaurados += 1
+        except OSError as exc:
+            restantes_backup.append(b)
+            erros.append(f"{origem.name}: {exc}")
+
+    atualizar(op["id"], entradas=restantes, criados=restantes_criados,
+              backup=restantes_backup)
+
+    if not restantes and not restantes_criados and not restantes_backup:
+        # Desfeito por completo: o backup cumpriu seu papel e some —
+        # senão ocuparia disco para sempre.
+        limpar_backups(op["id"])
+
+    return {
+        "ok": not erros,
+        "restaurados": restaurados,
+        "total": total,
+        "erros": erros,
+        "operacao": op.get("operacao"),
+    }

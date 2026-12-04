@@ -1,4 +1,4 @@
-"""Rotas de arquivos (blueprint /api/files) — contrato HTTP dos12 endpoints.
+"""Rotas de arquivos (blueprint /api/files) - contrato HTTP dos13 endpoints.
 
 Cada teste monta um workspace em tmp_path, dispara a rota e valida o
 corpo (formato {success, ...}) + o efeito no disco. Rotas sao @as_job,
@@ -233,3 +233,53 @@ def test_campos_obrigatorios_ausentes_viram_400(client):
         r = client.post(url, json=payload)
         assert r.status_code == 400, f"{url} -> {r.status_code}"
         assert "error" in r.get_json(), url
+
+
+# ===== desfazer (diário de operações destrutivas) =====
+
+def test_rename_e_desfazer_pela_rota(client, tmp_path):
+    """Renomeia via rota e desfaz via /undo-last — contrato HTTP do undo.
+
+    Valida o wiring COMPLETO (rota -> controller -> journal -> disco):
+    os testes de journal cobrem o servico; este cobre a rota.
+    """
+    d = tmp_path / "docs"
+    d.mkdir()
+    originais = []
+    for nome in ("relatorio.txt", "contrato.txt"):
+        p = d / nome
+        p.write_text("x", encoding="utf-8")
+        originais.append(p)
+
+    # O diário da sessão é compartilhado e testes anteriores (ex.: o de
+    # rename acima) deixaram operação pendente. Drena antes — senão o
+    # primeiro undo desfazeria a operação de OUTRO teste.
+    for _ in range(50):
+        if not post_sync(client, "/api/files/undo-last",
+                         json={}).get_json().get("ok"):
+            break
+
+    r = post_sync(client, "/api/files/rename", json={
+        "file_paths": [str(p) for p in originais],
+        "prefix": "final_",
+        "use_original_name": True,
+    })
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()["renamed_count"] == 2, r.get_json()
+    assert (d / "final_relatorio.txt").exists()
+    assert not (d / "relatorio.txt").exists()
+
+    r2 = post_sync(client, "/api/files/undo-last", json={})
+    assert r2.status_code == 200, r2.get_json()
+    body = r2.get_json()
+    assert body["success"] is True and body["ok"] is True, body
+    assert body["restaurados"] == 2 and body["total"] == 2, body
+    assert body["operacao"] == "rename", body
+    for p in originais:
+        assert p.exists(), p
+    assert not (d / "final_relatorio.txt").exists()
+
+    # ja desfeito: nada pendente (sem apagar nada por engano)
+    r3 = post_sync(client, "/api/files/undo-last", json={})
+    assert r3.status_code == 200, r3.get_json()
+    assert r3.get_json()["ok"] is False, r3.get_json()

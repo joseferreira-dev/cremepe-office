@@ -102,6 +102,13 @@ function cleanup() {
     // Sem patch de PATH de propósito: o main.js precisa resolver o
     // python do venv sozinho (cenario real do `npm run dev`).
     try { fs.rmSync(USER_DATA_DIR, { recursive: true, force: true }); } catch (e) { /* */ }
+    // Diário de undo ISOLADO. Sem isto, o rename do teste gravaria (e o
+    // desfazer apagaria) no diário REAL do usuário em LOCALAPPDATA — e,
+    // pior, o undo poderia desfazer uma operação PENDENTE dele. O main.js
+    // repassa process.env ao python, então chega no backend.
+    const JOURNAL_DIR = path.join(os.tmpdir(), 'cremepe-smoke-journal');
+    try { fs.rmSync(JOURNAL_DIR, { recursive: true, force: true }); } catch (e) { /* */ }
+    env.CREMEPE_JOURNAL_DIR = JOURNAL_DIR;
     // PDF válido para o fluxo da feature "Validar PDF"
     const VALID_PDF = path.join(os.tmpdir(), 'cremepe-smoke-valid.pdf');
     fs.writeFileSync(VALID_PDF, Buffer.from(MIN_PDF_B64, 'base64'));
@@ -634,6 +641,80 @@ function cleanup() {
                 exceptions.push('result-bar: fechar nao escondeu');
             } else {
                 console.log('result-bar: fechar OK');
+            }
+        }
+
+        // ===== Desfazer de operação destrutiva (rename -> undo-bar) =====
+        // Rename mexe em arquivos REAIS: a barra de desfazer precisa
+        // aparecer sozinha (hook do api.ts) e o clique restaurar os
+        // nomes originais no disco. Fluxo real da UI: pasta -> preview
+        // (carrega a lista) -> renomear.
+        const UNDO_DIR = path.join(os.tmpdir(), 'cremepe-smoke-undo');
+        fs.rmSync(UNDO_DIR, { recursive: true, force: true });
+        fs.mkdirSync(UNDO_DIR, { recursive: true });
+        fs.writeFileSync(path.join(UNDO_DIR, 'relatorio.txt'), 'a');
+        fs.writeFileSync(path.join(UNDO_DIR, 'contrato.txt'), 'b');
+
+        await evaluate("window.navigateTo('files', 'rename')");
+        await sleep(500);
+        await evaluate(`(() => {
+            const d = document.getElementById('rename-dir');
+            d.value = ${JSON.stringify(UNDO_DIR)};
+            d.dispatchEvent(new Event('change', { bubbles: true }));
+            document.getElementById('prefix').value = 'final_';
+        })()`);
+        await evaluate("document.getElementById('btn-rename-preview').click()");
+        const previewOk = await waitFor(
+            "document.getElementById('rename-preview-count')?.textContent === '2'",
+            10000
+        );
+        if (!previewOk) {
+            const n = await evaluate(
+                "document.getElementById('rename-preview-count')?.textContent || '-'");
+            exceptions.push(`undo: preview nao listou2 arquivos (count=${n})`);
+        } else {
+            await evaluate("document.getElementById('btn-rename').click()");
+            let undoBar = false;
+            for (let ui = 0; ui < 30; ui++) {
+                await sleep(400);
+                undoBar = await evaluate(
+                    "document.getElementById('undo-bar')?.style.display === 'block'"
+                );
+                if (undoBar) break;
+            }
+            const antes = fs.readdirSync(UNDO_DIR).sort();
+            if (!undoBar) {
+                exceptions.push('undo: barra nao apareceu apos o rename');
+            } else if (antes.includes('relatorio.txt') || antes.length !== 2) {
+                exceptions.push(`undo: rename nao mexeu no disco (${antes.join(', ')})`);
+            } else {
+                const rotulo = await evaluate(
+                    "document.getElementById('undo-label').textContent.trim()"
+                );
+                if (!/2 arquivos alterados/.test(rotulo)) {
+                    exceptions.push(`undo: rotulo inesperado ("${rotulo}")`);
+                } else {
+                    console.log(`undo: barra apos rename OK ("${rotulo}")`);
+                }
+                await shot('undo-bar.png');
+
+                // Clique em Desfazer: POST /undo-last e restauracao real
+                await evaluate("document.getElementById('undo-go').click()");
+                const desfeito = await waitFor(
+                    "document.getElementById('undo-label').textContent.includes('Desfeito')",
+                    10000
+                );
+                const depois = fs.readdirSync(UNDO_DIR).sort();
+                const restaurado = depois.includes('relatorio.txt')
+                    && depois.includes('contrato.txt') && depois.length === 2;
+                if (!desfeito || !restaurado) {
+                    exceptions.push(
+                        `undo: desfeito=${desfeito} restaurado=${restaurado}` +
+                        ` (disco: ${depois.join(', ') || 'vazio'})`);
+                } else {
+                    console.log('undo: clique restaurou os2 arquivos originais OK');
+                }
+                await evaluate("document.getElementById('undo-close').click()");
             }
         }
 

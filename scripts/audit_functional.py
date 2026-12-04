@@ -14,6 +14,10 @@ from pathlib import Path
 # --- setup: backend + helpers da suite ---
 ROOT = str(Path(__file__).resolve().parent.parent)
 os.environ["CREMEPE_LOG_DIR"] = tempfile.mkdtemp(prefix="audit-log-")
+# Diário de undo isolado (ver backend/utils/journal.py): sem isto as
+# operações destrutivas da auditoria escreveriam — e o caso undo-last
+# apagaria — no diário REAL do usuário em LOCALAPPDATA.
+os.environ["CREMEPE_JOURNAL_DIR"] = tempfile.mkdtemp(prefix="audit-journal-")
 sys.path.insert(0, os.path.join(ROOT, "backend"))
 sys.path.insert(0, os.path.join(ROOT, "tests"))
 
@@ -186,6 +190,23 @@ def t_rename():
     # rename em lote numera: prefix + start_number (1) -> novo_0001.txt
     expect((RENAME_DIR / "novo_0001.txt").exists(),
            f"arquivo nao renomeado: {list(RENAME_DIR.iterdir())}")
+
+def t_undo():
+    # Desfaz a operação pendente mais recente — a do caso acima.
+    # Precisa restaurar de VERDADE no disco, não só responder 200.
+    r = post_sync(client, "/api/files/undo-last", json={})
+    body = ok_body(r, "restaurados", "total")
+    expect(body["ok"] is True, f"undo nao completou: {body}")
+    expect(body["restaurados"] >= 1, f"nada restaurado: {body}")
+    expect((RENAME_DIR / "velho.txt").exists(),
+           f"nome original nao voltou: {list(RENAME_DIR.iterdir())}")
+    expect(not (RENAME_DIR / "novo_0001.txt").exists(),
+           "undo deixou o nome novo para tras")
+
+    # Sem operação pendente: responde ok=False (nunca apaga por engano)
+    r2 = post_sync(client, "/api/files/undo-last", json={})
+    body2 = ok_body(r2, "restaurados")
+    expect(body2["ok"] is False, f"esperava ok=False sem pendencia: {body2}")
 
 DUP_DIR = WS / "dup"
 
@@ -632,6 +653,7 @@ CASES = [
     ("files/list", t_list),
     ("files/rename-preview", t_rename_preview),
     ("files/rename", t_rename),
+    ("files/undo-last", t_undo),
     ("files/duplicates (hash)", t_duplicates),
     ("files/duplicates/remove", t_duplicates_remove),
     ("files/organize/preview", t_organize_preview),

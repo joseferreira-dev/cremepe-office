@@ -1,4 +1,4 @@
-"""Validacao @require das 54 rotas POST da API."""
+"""Validacao @require das 55 rotas POST da API."""
 from pathlib import Path
 
 from helpers import post_sync
@@ -10,8 +10,8 @@ def _post_rules(app):
     )
 
 
-def test_sao_54_rotas_post(app):
-    assert len(_post_rules(app)) == 54
+def test_sao_55_rotas_post(app):
+    assert len(_post_rules(app)) == 55
 
 
 # ===== Envelope de sucesso padrao (opcao 5 da auditoria) =====
@@ -44,12 +44,23 @@ def test_todo_retorno_200_carrega_envelope_de_sucesso():
 
 
 def test_todas_as_rotas_validam_corpo_vazio(app, client):
-    """{} -> 400 com mensagem, exceto watermark/preview (sem campos)
-    e /cancel (rota de job sem campos de corpo -> job inexistente 404)."""
+    """{} -> 400 com mensagem, exceto watermark/preview (sem campos),
+    /cancel (rota de job sem campos de corpo -> job inexistente 404) e
+    /undo-last (sem campos POR DESIGN: o diário decide o que desfazer;
+    vazio responde 200 com ok:false — "nada a desfazer" não é erro de
+    validação de corpo)."""
     for rule in _post_rules(app):
         r = post_sync(client, rule, json={})
         if rule.endswith("watermark/preview"):
             assert r.status_code == 200, f"{rule} deveria aceitar corpo vazio"
+        elif rule.endswith("/undo-last"):
+            # Aceita corpo vazio (o diário decide o que desfazer). O `ok`
+            # NÃO é asserted: depende do estado do diário da sessão — em
+            # suite completa pode haver operação pendente de outro teste.
+            assert r.status_code == 200, f"{rule}: {r.get_json()}"
+            body = r.get_json()
+            assert body["success"] is True, body
+            assert "error" not in body, body
         elif rule.endswith("/cancel"):
             assert r.status_code == 404, f"{rule}: {r.get_json()}"
         else:

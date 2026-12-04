@@ -1,0 +1,186 @@
+"""Diário de operações destrutivas (undo) — rename / organize / sync.
+
+Cobre o backend/utils/journal.py e o wiring nos3 serviços destrutivos:
+o undo precisa DESFAZER de verdade no disco, não só marcar um flag.
+"""
+import os
+from pathlib import Path
+
+import pytest
+
+from utils.journal import desfazer, guardar_backup, registrar, ultima_pendente
+
+
+@pytest.fixture()
+def diario(tmp_path, monkeypatch):
+    """Aponta o diário para uma pasta isolada (nunca o LOCALAPPDATA real)."""
+    monkeypatch.setenv("CREMEPE_JOURNAL_DIR", str(tmp_path / "journal"))
+    return tmp_path / "journal"
+
+
+def _pasta_diario() -> Path:
+    return Path(os.environ["CREMEPE_JOURNAL_DIR"])
+
+
+# ---------------------------------------------------------------- unitario
+
+
+def test_registrar_e_listar(diario):
+    op = registrar("rename", [{"de": "/a", "para": "/b"}])
+    assert op
+    pend = ultima_pendente()
+    assert pend is not None and pend["operacao"] == "rename"
+    assert pend["entradas"][0] == {"de": "/a", "para": "/b"}
+
+
+def test_nada_a_desfazer(diario):
+    r = desfazer()
+    assert r["ok"] is False
+    assert r["restaurados"] == 0
+    assert "desfazer" in r["erros"][0].lower()
+
+
+def test_diario_corrompido_nao_crasha(diario):
+    d = _pasta_diario()
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "journal.json").write_text("{isso nao e json", encoding="utf-8")
+    assert ultima_pendente() is None          # leitura falha -> vazio
+    assert desfazer()["ok"] is False          # e nada explode
+
+
+def test_guardar_backup_copia(diario, tmp_path):
+    alvo = tmp_path / "arquivo.txt"
+    alvo.write_text("conteudo original", encoding="utf-8")
+    caminho = guardar_backup(alvo, "2026-01-01T00:00:00")
+    assert caminho and Path(caminho).exists()
+    assert Path(caminho).read_text(encoding="utf-8") == "conteudo original"
+
+
+def test_backup_podado_fora_do_diario(diario, tmp_path):
+    """Retenção: backup de operação já DESCARTADA do diário é apagado.
+
+    Sem poda os backups do sync creceriam sem limite no disco (o diário
+    guarda só MAX_OPS operações). O da operação VIVA precisa sobreviver.
+    """
+    alvo = tmp_path / "x.txt"
+    alvo.write_text("v", encoding="utf-8")
+    raiz = _pasta_diario() / "backup"
+
+    # backup de uma operacao que NAO esta no diário (descartada)
+    guardar_backup(alvo, "19990101-000000")
+    assert (raiz / "19990101-000000").exists()
+
+    # registrar roda a poda: o orfao some
+    op = registrar("sync", [], backup=[{"origem": "a", "destino": "b"}])
+    assert not (raiz / "19990101-000000").exists(), "backup orfao nao podado"
+
+    # backup da operacao VIVA (presente no diário) sobrevive a proxima poda
+    guardar_backup(alvo, op)
+    registrar("sync", [], backup=[])
+    assert (raiz / op).exists(), "backup vivo foi apagado"
+
+
+# ------------------------------------------------------------ integracao
+
+
+def test_rename_e_desfazer(diario, tmp_path):
+    from services.file_manager import rename_files_in_batch
+
+    originais = []
+    for nome in ("a.txt", "b.txt"):
+        p = tmp_path / nome
+        p.write_text("x", encoding="utf-8")
+        originais.append(str(p))
+
+    assert rename_files_in_batch(originais, prefix="doc_",
+                                 use_original_name=True) == 2
+    assert (tmp_path / "doc_a.txt").exists()
+    assert not (tmp_path / "a.txt").exists()
+
+    r = desfazer()
+    assert r["ok"] is True and r["restaurados"] == 2
+    assert (tmp_path / "a.txt").exists()
+    assert (tmp_path / "b.txt").exists()
+    assert not (tmp_path / "doc_a.txt").exists()
+    # desfeito -> nao aparece de novo
+    assert ultima_pendente() is None
+
+
+def test_organize_e_desfazer(diario, tmp_path):
+    from controllers.file_controller import FileController
+
+    (tmp_path / "foto.jpg").write_text("img", encoding="utf-8")
+    (tmp_path / "nota.txt").write_text("txt", encoding="utf-8")
+
+    ctrl = FileController()
+    assert ctrl.organize_by_extension(str(tmp_path), recursive=False,
+                                      copy=False) == 2
+    assert (tmp_path / "JPG" / "foto.jpg").exists()
+    assert (tmp_path / "TXT" / "nota.txt").exists()
+
+    r = desfazer()
+    assert r["ok"] is True and r["restaurados"] == 2
+    assert (tmp_path / "foto.jpg").exists()
+    assert (tmp_path / "nota.txt").exists()
+    assert not (tmp_path / "JPG" / "foto.jpg").exists()
+
+
+def test_sync_copia_e_desfazer_apaga(diario, tmp_path):
+    from services.file_comparator import sync_folders
+
+    src = tmp_path / "origem"
+    src.mkdir()
+    (src / "novo.txt").write_text("conteudo", encoding="utf-8")
+    dst = tmp_path / "destino"
+
+    res = sync_folders(str(src), str(dst), recursive=True,
+                       action="copy_to_target")
+    assert res["copied"] == 1
+    assert (dst / "novo.txt").exists()
+
+    r = desfazer()
+    assert r["ok"] is True and r["restaurados"] == 1
+    # o que o sync CRIU some; a origem fica intacta
+    assert not (dst / "novo.txt").exists()
+    assert (src / "novo.txt").exists()
+
+
+def test_sync_sobrescreve_e_desfazer_restaura(diario, tmp_path):
+    from services.file_comparator import sync_folders
+
+    src = tmp_path / "origem"
+    src.mkdir()
+    dst = tmp_path / "destino"
+    dst.mkdir()
+    (src / "doc.txt").write_text("NOVO conteudo bem maior", encoding="utf-8")
+    (dst / "doc.txt").write_text("ANTIGO", encoding="utf-8")
+
+    res = sync_folders(str(src), str(dst), action="copy_to_target")
+    assert res["copied"] == 1
+    assert (dst / "doc.txt").read_text(encoding="utf-8").startswith("NOVO")
+
+    r = desfazer()
+    assert r["ok"] is True and r["restaurados"] == 1
+    # backup restaurou a versao anterior
+    assert (dst / "doc.txt").read_text(encoding="utf-8") == "ANTIGO"
+
+
+def test_desfazer_completo_limpa_o_backup(diario, tmp_path):
+    """Backup cumprindo papel some: senão ocuparia disco para sempre."""
+    from services.file_comparator import sync_folders
+
+    src = tmp_path / "origem"
+    src.mkdir()
+    dst = tmp_path / "destino"
+    dst.mkdir()
+    (src / "doc.txt").write_text("NOVO", encoding="utf-8")
+    (dst / "doc.txt").write_text("ANTIGO", encoding="utf-8")
+
+    sync_folders(str(src), str(dst), action="copy_to_target")
+    pasta_backup = _pasta_diario() / "backup"
+    assert any(pasta_backup.iterdir()), "sync nao guardou backup"
+
+    r = desfazer()
+    assert r["ok"] is True
+    assert (dst / "doc.txt").read_text(encoding="utf-8") == "ANTIGO"
+    assert not any(pasta_backup.iterdir()), "backup nao limpo apos desfazer"
