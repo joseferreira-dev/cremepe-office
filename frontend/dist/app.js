@@ -495,6 +495,27 @@ var DomainModule = class {
   }
 };
 
+// frontend/js/toast.ts
+var DURACAO_MS = 5e3;
+var timer = null;
+function aviso(mensagem) {
+  let box = document.getElementById("toast");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "toast";
+    box.setAttribute("role", "alert");
+    box.setAttribute("aria-live", "assertive");
+    document.body.appendChild(box);
+  }
+  box.textContent = mensagem;
+  box.style.display = "block";
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(() => {
+    box.style.display = "none";
+    timer = null;
+  }, DURACAO_MS);
+}
+
 // frontend/js/modules/file/utils.ts
 var FileUtils = {
   _dialogOpen: false,
@@ -532,7 +553,7 @@ var FileUtils = {
         this._dialogOpen = false;
       });
     } else {
-      alert("Selecione a pasta manualmente.");
+      aviso("Selecione a pasta manualmente.");
     }
   },
   log: function(message, logId) {
@@ -589,7 +610,7 @@ var FileUtils = {
         this._dialogOpen = false;
       });
     } else {
-      alert("Selecione o arquivo manualmente.");
+      aviso("Selecione o arquivo manualmente.");
     }
   },
   /** Igual ao selectFile mas com o diálogo Salvar (showSaveDialog). */
@@ -613,7 +634,7 @@ var FileUtils = {
         this._dialogOpen = false;
       });
     } else {
-      alert("Selecione o local para salvar.");
+      aviso("Selecione o local para salvar.");
     }
   }
 };
@@ -2007,7 +2028,7 @@ var CollectFeature = class extends Feature {
         }
       });
     } else {
-      alert("Selecione a pasta manualmente.");
+      aviso("Selecione a pasta manualmente.");
     }
   }
   async previewFiles() {
@@ -7897,8 +7918,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const p = caminhoResultado();
     if (!p || !window.electronAPI?.openPath) return;
     const r = await window.electronAPI.openPath(p);
-    if (r && !r.ok) alert(`N\xE3o foi poss\xEDvel abrir:
-${r.error || "erro desconhecido"}`);
+    if (r && !r.ok) aviso(`N\xE3o foi poss\xEDvel abrir: ${r.error || "erro desconhecido"}`);
   });
   document.getElementById("result-copy")?.addEventListener("click", async () => {
     const p = caminhoResultado();

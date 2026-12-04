@@ -144,6 +144,13 @@ O renderer e o processo main do Electron estão em **TypeScript**
 e os bundles ficam versionados em `frontend/dist/` (`index.html` carrega
 `dist/app.js`).
 
+> **Sem `alert()`**: no Electron o `alert()` é síncrono (vira
+> `showMessageBoxSync`) e **congela a UI inteira** até o usuário fechar o
+> modal — progresso, health check e inputs param de responder. Os avisos
+> usam `aviso()` (`frontend/js/toast.ts`): aparecem no canto superior
+> direito e se ocultam sozinhos, com `role="alert"` para leitores de
+> tela. O smoke prova isso exigindo que o aviso **desapareça sem clique**.
+
 ```bash
 npm run typecheck      # tsc --noEmit (0 erros = ok)
 npm run build:ts       # compila o TS -> dist/app.js, dist/main.js, dist/preload.js

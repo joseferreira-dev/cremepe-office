@@ -1,6 +1,7 @@
 import { API } from '../../api.js';
 import { Feature, escapeHtml } from '../feature.js';
 import { FileUtils } from './utils.js';
+import { aviso } from '../../toast.js';
 import type { DomainModule } from '../domain.js';
 
 export class CollectFeature extends Feature {
@@ -166,7 +167,7 @@ export class CollectFeature extends Feature {
                     }
                 });
         } else {
-            alert('Selecione a pasta manualmente.');
+            aviso('Selecione a pasta manualmente.');
         }
     }
 

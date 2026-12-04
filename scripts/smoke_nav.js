@@ -644,6 +644,33 @@ function cleanup() {
             }
         }
 
+        // ===== Aviso não-bloqueante (substitui alert()) =====
+        // alert() no Electron é SÍNCRONO e congela a UI até o clique no
+        // modal. Aqui a prova é o aviso SUMIR SOZINHO, sem nenhum clique
+        // — um alert() nunca desapareceria sozinho.
+        const CAMINHO_INEXISTENTE = 'C:\\nao-existe\\arquivo-que-nao-existe.pdf';
+        await evaluate(`document.getElementById('result-path').textContent = ${JSON.stringify(CAMINHO_INEXISTENTE)}`);
+        await evaluate("document.getElementById('result-open').click()");
+        const toastOk = await waitFor(
+            "document.getElementById('toast')?.style.display === 'block'", 5000);
+        if (!toastOk) {
+            exceptions.push('toast: nao apareceu ao falhar em abrir o arquivo');
+        } else {
+            const msg = await evaluate("document.getElementById('toast').textContent");
+            if (!msg.includes('Não foi possível abrir')) {
+                exceptions.push(`toast: mensagem inesperada ("${msg}")`);
+            } else {
+                // some SEM interacao do usuario (auto-ocultacao em5s)
+                const sumiu = await waitFor(
+                    "document.getElementById('toast')?.style.display === 'none'", 8000);
+                if (!sumiu) {
+                    exceptions.push('toast: nao se ocultou sozinho (parece modal bloqueante)');
+                } else {
+                    console.log(`toast: aviso nao-bloqueante OK ("${msg.slice(0, 46)}…")`);
+                }
+            }
+        }
+
         // ===== Desfazer de operação destrutiva (rename -> undo-bar) =====
         // Rename mexe em arquivos REAIS: a barra de desfazer precisa
         // aparecer sozinha (hook do api.ts) e o clique restaurar os

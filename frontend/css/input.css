@@ -438,6 +438,16 @@
         @apply fixed bottom-4 right-4 z-50 max-w-md shadow-lg;
     }
 
+    /* ---- Aviso não-bloqueante (substitui alert()) ---- */
+    /* alert() no renderer do Electron é SÍNCRONO e congela a UI até o
+       usuário fechar o modal. Este aviso some sozinho. Canto SUPERIOR
+       direito para não cobrir #result-bar (inferior). */
+    #toast {
+        @apply fixed right-4 top-4 z-50 max-w-md rounded-xl border
+               border-rose-200 bg-white px-4 py-3 text-sm text-zinc-800
+               shadow-lg;
+    }
+
     /* ---- Home ---- */
     /* Estado vazio da grade de favoritos. O <i> vira <svg> inline e
        herdava a linha de base do texto (o .lucide traz

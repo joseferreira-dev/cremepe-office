@@ -1,4 +1,5 @@
 import type { OpenDialogOptions } from 'electron';
+import { aviso } from '../../toast.js';
 
 export const FileUtils = {
     _dialogOpen: false, // impede múltiplas aberturas simultâneas
@@ -42,7 +43,7 @@ export const FileUtils = {
                     this._dialogOpen = false;
                 });
         } else {
-            alert('Selecione a pasta manualmente.');
+            aviso('Selecione a pasta manualmente.');
         }
     },
 
@@ -110,7 +111,7 @@ export const FileUtils = {
                 })
                 .catch(() => { this._dialogOpen = false; });
         } else {
-            alert('Selecione o arquivo manualmente.');
+            aviso('Selecione o arquivo manualmente.');
         }
     },
 
@@ -139,7 +140,7 @@ export const FileUtils = {
                 })
                 .catch(() => { this._dialogOpen = false; });
         } else {
-            alert('Selecione o local para salvar.');
+            aviso('Selecione o local para salvar.');
         }
     },
 };

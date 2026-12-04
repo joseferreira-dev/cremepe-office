@@ -7,6 +7,7 @@ import { WordModule } from './modules/word/index.js';
 import { Contexto } from './contexto.js';
 import { initGlobalSearch } from './search.js';
 import { initUndo } from './undo.js';
+import { aviso } from './toast.js';
 
 // pdf.js carrega como script clássico (vendor/pdf.min.js); o worker
 // local é configurado aqui para que o index.html não precise de script
@@ -93,7 +94,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const p = caminhoResultado();
         if (!p || !window.electronAPI?.openPath) return;
         const r = await window.electronAPI.openPath(p);
-        if (r && !r.ok) alert(`Não foi possível abrir:\n${r.error || 'erro desconhecido'}`);
+        if (r && !r.ok) aviso(`Não foi possível abrir: ${r.error || 'erro desconhecido'}`);
     });
 
     document.getElementById('result-copy')?.addEventListener('click', async () => {
