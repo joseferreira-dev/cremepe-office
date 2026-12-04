@@ -4763,7 +4763,7 @@ var PDFMergeFeature = class extends Feature {
     container.innerHTML = `
             <div class="mb-4">
                 <h4 class="text-lg font-semibold text-zinc-900">Combinar</h4>
-                <p class="text-zinc-500">Combine v\xE1rios PDFs em um \xFAnico documento. Arraste para reordenar.</p>
+                <p class="text-zinc-500">Combine v\xE1rios PDFs em um \xFAnico documento. Arraste para reordenar \u2014 ou foque um item e use <kbd>Alt</kbd>+<kbd>\u2191</kbd>/<kbd>\u2193</kbd>.</p>
             </div>
 
             <div class="card mb-4">
@@ -4783,7 +4783,7 @@ var PDFMergeFeature = class extends Feature {
                         <p class="text-zinc-500 text-center my-4">Nenhum PDF adicionado. Clique em "Adicionar PDFs" para come\xE7ar.</p>
                     </div>
                     <div class="mt-2 text-zinc-500 text-sm">
-                        <i data-lucide="move" class="me-1"></i> Arraste os itens para reordenar
+                        <i data-lucide="move" class="me-1"></i> Arraste os itens para reordenar \u2014 ou <kbd>Alt</kbd>+<kbd>\u2191</kbd>/<kbd>\u2193</kbd>
                     </div>
                 </div>
             </div>
@@ -4905,7 +4905,7 @@ var PDFMergeFeature = class extends Feature {
     this.files.forEach((file, index) => {
       const thumbSrc = file.thumbnail || 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="120" height="160" viewBox="0 0 120 160"%3E%3Crect width="120" height="160" fill="%23f0f0f0"/%3E%3Ctext x="60" y="80" font-family="Arial" font-size="14" fill="%23999" text-anchor="middle"%3EPDF%3C/text%3E%3C/svg%3E';
       html += `
-                <div class="pdf-item" draggable="true" data-index="${index}" style="display:inline-block; margin:6px; padding:4px; border:1px solid #dee2e6; border-radius:6px; background:white; cursor:grab; width:120px; text-align:center; vertical-align:top;">
+                <div class="pdf-item" draggable="true" tabindex="0" data-index="${index}" style="display:inline-block; margin:6px; padding:4px; border:1px solid #dee2e6; border-radius:6px; background:white; cursor:grab; width:120px; text-align:center; vertical-align:top;">
                     <img src="${thumbSrc}" alt="${escapeHtml(file.name)}" style="width:100%; height:auto; border-radius:4px;">
                     <div style="font-size:11px; margin-top:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:110px;" title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</div>
                     <button class="btn btn-sm btn-outline-danger" style="margin-top:4px; padding:1px 6px; font-size:10px;" data-remove="${index}">\u2715</button>
@@ -4918,6 +4918,7 @@ var PDFMergeFeature = class extends Feature {
       item.addEventListener("dragstart", (e) => this.handleDragStart(e));
       item.addEventListener("dragover", (e) => e.preventDefault());
       item.addEventListener("dragenter", (e) => e.preventDefault());
+      item.addEventListener("keydown", (e) => this.moverPorTeclado(e, item));
     });
     list.querySelectorAll("[data-remove]").forEach((btn) => {
       btn.addEventListener("click", (e) => {
@@ -4959,6 +4960,28 @@ var PDFMergeFeature = class extends Feature {
     this.updateList();
     this.log("Ordem dos PDFs alterada.");
   }
+  /**
+   * Reordena por teclado (a11y): o drag&drop exige mouse.
+   *
+   * Alt+↑/↓ move o item focado uma posição. `updateList` re-renderiza
+   * e re-anexa os listeners, então o foco é DEVOLVIDO pelo índice novo
+   * — sem isso o teclado perdia o foco no body a cada movimento.
+   * Restrito a Alt+seta para não sequestrar a rolagem nem o Tab.
+   */
+  moverPorTeclado(e, item) {
+    if (!e.altKey || e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    const de = parseInt(item.dataset.index || "", 10);
+    if (Number.isNaN(de) || de < 0 || de >= this.files.length) return;
+    const para = de + (e.key === "ArrowUp" ? -1 : 1);
+    if (para < 0 || para >= this.files.length) return;
+    e.preventDefault();
+    const [movido] = this.files.splice(de, 1);
+    this.files.splice(para, 0, movido);
+    this.updateList();
+    this.log(`"${movido.name}" movido para ${para + 1}\xBA de ${this.files.length}.`);
+    const novo = document.querySelector(`#pdf-merge-list .pdf-item[data-index="${para}"]`);
+    novo?.focus();
+  }
   previewOrder() {
     if (this.files.length === 0) {
       this.log("Adicione PDFs primeiro.");
@@ -4968,8 +4991,8 @@ var PDFMergeFeature = class extends Feature {
     const lista = document.getElementById("pdf-merge-order-list");
     lista.innerHTML = this.files.map((f, i) => `
             <div class="flex items-center gap-2 py-0.5">
-                <span class="w-5 shrink-0 text-right text-zinc-400">${i + 1}.</span>
-                <i data-lucide="file-text" class="shrink-0 text-zinc-400"></i>
+                <span class="w-5 shrink-0 text-right text-zinc-500">${i + 1}.</span>
+                <i data-lucide="file-text" class="shrink-0 text-zinc-500"></i>
                 <span class="min-w-0 break-all">${escapeHtml(f.name)}</span>
             </div>
         `).join("");
@@ -7551,13 +7574,20 @@ var HomePage = class extends Feature {
                 </div>
             `;
     }
-    return `<div class="grid grid-cols-12 gap-4" id="quick-access-grid">${this.renderCardItems(this.cards)}</div>`;
+    return `
+            <p id="grid-reorder-hint" class="mb-2 text-xs text-zinc-500">
+                Arraste os cards para reordenar \u2014 ou foque um card e use
+                <kbd>Alt</kbd>+<kbd>\u2191</kbd>/<kbd>\u2193</kbd>.
+            </p>
+            <div class="grid grid-cols-12 gap-4" id="quick-access-grid"
+                 role="list" aria-describedby="grid-reorder-hint">${this.renderCardItems(this.cards)}</div>`;
   }
   renderCardItems(cards) {
     return cards.map((card) => {
       const style = SECTION_STYLE[card.section] || { chip: "", badge: "", btn: "btn-success" };
       return `
-            <div class="col-span-6 md:col-span-3 quick-card" draggable="true" data-id="${card.id}">
+            <div class="col-span-6 md:col-span-3 quick-card" draggable="true" data-id="${card.id}"
+                 role="listitem" tabindex="0" aria-describedby="grid-reorder-hint">
                 <div class="card h-full" data-page="${card.page}" data-feature="${card.feature}">
                     <button class="star-btn" data-id="${card.id}"
                             title="Favoritado \u2014 clique para desmarcar"
@@ -7657,7 +7687,36 @@ var HomePage = class extends Feature {
         await this.saveCards(this.cards);
         this.refreshFavorites();
       });
+      item.addEventListener("keydown", (e) => {
+        void this.moverPorTeclado(e, item);
+      });
     });
+  }
+  /**
+   * Move o card focado uma posição com Alt+↑/↓.
+   *
+   * O re-render (refreshFavorites) destrói o elemento, então o foco é
+   * DEVOLVIDO ao card pela posição nova — sem isso o teclado perdia o
+   * foco no body a cada movimento. O aviso confirma a posição final.
+   */
+  async moverPorTeclado(e, item) {
+    if (!e.altKey || e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    const id = item.dataset.id;
+    if (!id) return;
+    const de = this.cards.findIndex((c) => c.id === id);
+    if (de === -1) return;
+    const para = de + (e.key === "ArrowUp" ? -1 : 1);
+    if (para < 0 || para >= this.cards.length) return;
+    e.preventDefault();
+    const [movido] = this.cards.splice(de, 1);
+    this.cards.splice(para, 0, movido);
+    await this.saveCards(this.cards);
+    this.refreshFavorites();
+    const novo = Array.from(
+      document.querySelectorAll("#quick-access-grid .quick-card")
+    ).find((el) => el.dataset.id === id);
+    novo?.focus();
+    aviso(`"${movido.title}" movido para ${para + 1}\xBA de ${this.cards.length}`);
   }
 };
 

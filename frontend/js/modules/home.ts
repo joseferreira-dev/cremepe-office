@@ -4,6 +4,7 @@ import { FileModule } from './file/index.js';
 import { PDFModule } from './pdf/index.js';
 import { WordModule } from './word/index.js';
 import { Atividades } from '../activities.js';
+import { aviso } from '../toast.js';
 
 import { HOME_META } from './meta.js';
 
@@ -201,14 +202,23 @@ export class HomePage extends Feature {
                 </div>
             `;
         }
-        return `<div class="grid grid-cols-12 gap-4" id="quick-access-grid">${this.renderCardItems(this.cards)}</div>`;
+        // Dica de reordenacao: visivel para todo mundo e referenciada
+        // por aria-describedby nos cards (foco announce a instrucao).
+        return `
+            <p id="grid-reorder-hint" class="mb-2 text-xs text-zinc-500">
+                Arraste os cards para reordenar — ou foque um card e use
+                <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>.
+            </p>
+            <div class="grid grid-cols-12 gap-4" id="quick-access-grid"
+                 role="list" aria-describedby="grid-reorder-hint">${this.renderCardItems(this.cards)}</div>`;
     }
 
     renderCardItems(cards: any) {
         return cards.map((card: any) => {
             const style = SECTION_STYLE[card.section] || { chip: '', badge: '', btn: 'btn-success' };
             return `
-            <div class="col-span-6 md:col-span-3 quick-card" draggable="true" data-id="${card.id}">
+            <div class="col-span-6 md:col-span-3 quick-card" draggable="true" data-id="${card.id}"
+                 role="listitem" tabindex="0" aria-describedby="grid-reorder-hint">
                 <div class="card h-full" data-page="${card.page}" data-feature="${card.feature}">
                     <button class="star-btn" data-id="${card.id}"
                             title="Favoritado — clique para desmarcar"
@@ -335,6 +345,46 @@ export class HomePage extends Feature {
                 // Só a zona de favoritos muda — preserva busca/filtro
                 this.refreshFavorites();
             });
+
+            // ===== REORDENAÇÃO POR TECLADO (a11y) =====
+            // O drag&drop exige mouse. Alt+seta move o card uma posição;
+            // Escopo restrito a Alt+seta para não sequestrar as setas de
+            // rolagem nem o Tab.
+            item.addEventListener('keydown', (e) => {
+                void this.moverPorTeclado(e, item);
+            });
         });
+    }
+
+    /**
+     * Move o card focado uma posição com Alt+↑/↓.
+     *
+     * O re-render (refreshFavorites) destrói o elemento, então o foco é
+     * DEVOLVIDO ao card pela posição nova — sem isso o teclado perdia o
+     * foco no body a cada movimento. O aviso confirma a posição final.
+     */
+    private async moverPorTeclado(e: KeyboardEvent, item: HTMLElement) {
+        if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+        const id = item.dataset.id;
+        if (!id) return;
+
+        const de = this.cards.findIndex((c: any) => c.id === id);
+        if (de === -1) return;
+        const para = de + (e.key === 'ArrowUp' ? -1 : 1);
+        // limites: sem "wrap" (não pode sair da grade)
+        if (para < 0 || para >= this.cards.length) return;
+
+        e.preventDefault();
+        const [movido] = this.cards.splice(de, 1);
+        this.cards.splice(para, 0, movido);
+        await this.saveCards(this.cards);
+        this.refreshFavorites();
+
+        const novo = Array.from(
+            document.querySelectorAll<HTMLElement>('#quick-access-grid .quick-card'),
+        ).find(el => el.dataset.id === id);
+        novo?.focus();
+
+        aviso(`"${movido.title}" movido para ${para + 1}º de ${this.cards.length}`);
     }
 }

@@ -79,8 +79,9 @@
 
     /* ---- Campos de formulário ---- */
     .form-control {
+        /* placeholder: texto -> precisa de AA (zinc-400 =2,6:1 fala) */
         @apply w-full rounded-xl border border-zinc-300 bg-white px-4 py-3 text-[0.9rem] text-zinc-900
-               shadow-xs transition-all placeholder:text-zinc-400;
+               shadow-xs transition-all placeholder:text-zinc-500;
         @apply outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10;
     }
     .form-control-sm {
@@ -250,6 +251,9 @@
         @apply relative mb-4;
     }
     #global-search-icon {
+        /* Decorativo: a caixa tem borda + placeholder com o texto.
+           WCAG1.4.11 isenta grafismo decorativo (so texto/informativo
+           exige3:1) — por isso fica em zinc-400. */
         @apply pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400;
     }
     #global-search {
@@ -257,7 +261,8 @@
                text-zinc-700 outline-none transition-colors;
     }
     #global-search::placeholder {
-        @apply text-zinc-400;
+        /* zinc-400 no zinc-50 =2,5:1 (fala AA); zinc-500 =4,6:1 */
+        @apply text-zinc-500;
     }
     #global-search:focus {
         @apply border-brand-400 bg-white ring-2 ring-brand-100;
@@ -276,6 +281,7 @@
     }
     .gs-item i,
     .gs-item .lucide {
+        /* Decorativo: o .gs-title ao lado carrega o texto (WCAG1.4.11) */
         @apply h-4 w-4 shrink-0 text-zinc-400;
     }
     .gs-item:hover i,
@@ -291,7 +297,8 @@
         @apply truncate font-medium;
     }
     .gs-section {
-        @apply shrink-0 text-xs text-zinc-400;
+        /* rotulo de secao do resultado de busca (texto informativo) */
+        @apply shrink-0 text-xs text-zinc-500;
     }
     .gs-empty {
         @apply px-3 py-2.5 text-sm text-zinc-500;
@@ -328,12 +335,14 @@
         @apply text-rose-600;
     }
     .atividade-quando {
-        @apply shrink-0 text-xs text-zinc-400;
+        /* "ha3 min": conteudo, nao decoracao (zinc-400 =2,6:1 no branco) */
+        @apply shrink-0 text-xs text-zinc-500;
     }
 
     #backend-status {
+        /* fundo zinc-100: zinc-500 da4,4:1 (fala AA); zinc-600 da7,0:1 */
         @apply flex items-center justify-center gap-2 rounded-full bg-zinc-100 px-3 py-1.5 text-xs
-               text-zinc-500;
+               text-zinc-600;
     }
     #status-dot {
         @apply h-2 w-2 rounded-full bg-zinc-400 transition-colors;
@@ -376,7 +385,8 @@
                bg-white shadow-xs;
     }
     .module-sidebar h3 {
-        @apply px-5 pt-5 pb-1 text-xs font-bold tracking-wider text-zinc-400 uppercase;
+        /* titulo de secao do menu de dominios (informativo) */
+        @apply px-5 pt-5 pb-1 text-xs font-bold tracking-wider text-zinc-500 uppercase;
     }
     /* Páginas de domínio em página extensa: a página ocupa exatamente a
        altura disponível e SÓ #feature-content rola — o cabeçalho e o
@@ -448,6 +458,15 @@
                shadow-lg;
     }
 
+    /* ---- Foco visível na navegação por teclado (a11y) ---- */
+    /* Cards da Home e itens da lista de PDF são focáveis para a
+       reordenação com Alt+seta. Sem isto o anel de foco some dentro do
+       card e o teclado não encontra onde está. */
+    .quick-card:focus-visible,
+    .pdf-item:focus-visible {
+        @apply ring-2 ring-brand-600;
+    }
+
     /* ---- Home ---- */
     /* Estado vazio da grade de favoritos. O <i> vira <svg> inline e
        herdava a linha de base do texto (o .lucide traz
@@ -457,7 +476,8 @@
         @apply rounded-xl border border-dashed border-zinc-300 px-6 py-10 text-center;
     }
     .estado-vazio-icone {
-        @apply mx-auto mb-4 block text-4xl text-zinc-300;
+        /* zinc-300 =1,5:1 (quase invisivel); zinc-500 =4,8:1 */
+        @apply mx-auto mb-4 block text-4xl text-zinc-500;
     }
 
     .quick-card {
@@ -494,8 +514,10 @@
        favorita para a Home (no lugar do antigo catálogo de checkboxes).
        Despreenchida = não favoritado; preenchida = favoritado. */
     .feature-star {
+        /* Despreenchida = nao favoritado: e o INDICADOR de estado, nao
+           decoracao. zinc-300 =1,5:1 no branco; zinc-500 =4,8:1. */
         @apply flex h-6 w-6 shrink-0 cursor-pointer items-center
-               justify-center rounded-full text-zinc-300 transition
+               justify-center rounded-full text-zinc-500 transition
                hover:bg-amber-50 hover:text-amber-500;
     }
     .feature-star .lucide {

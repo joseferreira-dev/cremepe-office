@@ -17,7 +17,7 @@ export class PDFMergeFeature extends Feature {
         container.innerHTML = `
             <div class="mb-4">
                 <h4 class="text-lg font-semibold text-zinc-900">Combinar</h4>
-                <p class="text-zinc-500">Combine vários PDFs em um único documento. Arraste para reordenar.</p>
+                <p class="text-zinc-500">Combine vários PDFs em um único documento. Arraste para reordenar — ou foque um item e use <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>.</p>
             </div>
 
             <div class="card mb-4">
@@ -37,7 +37,7 @@ export class PDFMergeFeature extends Feature {
                         <p class="text-zinc-500 text-center my-4">Nenhum PDF adicionado. Clique em "Adicionar PDFs" para começar.</p>
                     </div>
                     <div class="mt-2 text-zinc-500 text-sm">
-                        <i data-lucide="move" class="me-1"></i> Arraste os itens para reordenar
+                        <i data-lucide="move" class="me-1"></i> Arraste os itens para reordenar — ou <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>
                     </div>
                 </div>
             </div>
@@ -174,7 +174,7 @@ export class PDFMergeFeature extends Feature {
         this.files.forEach((file: any, index: number) => {
             const thumbSrc = file.thumbnail || 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="120" height="160" viewBox="0 0 120 160"%3E%3Crect width="120" height="160" fill="%23f0f0f0"/%3E%3Ctext x="60" y="80" font-family="Arial" font-size="14" fill="%23999" text-anchor="middle"%3EPDF%3C/text%3E%3C/svg%3E';
             html += `
-                <div class="pdf-item" draggable="true" data-index="${index}" style="display:inline-block; margin:6px; padding:4px; border:1px solid #dee2e6; border-radius:6px; background:white; cursor:grab; width:120px; text-align:center; vertical-align:top;">
+                <div class="pdf-item" draggable="true" tabindex="0" data-index="${index}" style="display:inline-block; margin:6px; padding:4px; border:1px solid #dee2e6; border-radius:6px; background:white; cursor:grab; width:120px; text-align:center; vertical-align:top;">
                     <img src="${thumbSrc}" alt="${escapeHtml(file.name)}" style="width:100%; height:auto; border-radius:4px;">
                     <div style="font-size:11px; margin-top:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:110px;" title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</div>
                     <button class="btn btn-sm btn-outline-danger" style="margin-top:4px; padding:1px 6px; font-size:10px;" data-remove="${index}">✕</button>
@@ -185,10 +185,14 @@ export class PDFMergeFeature extends Feature {
         list.innerHTML = html;
 
         // Adicionar eventos de drag
-        list.querySelectorAll('.pdf-item').forEach(item => {
+        // <HTMLElement>: Element nao tem ElementEventMap com 'keydown',
+        // e o handler precisa de KeyboardEvent (altKey/key).
+        list.querySelectorAll<HTMLElement>('.pdf-item').forEach(item => {
             item.addEventListener('dragstart', (e) => this.handleDragStart(e));
             item.addEventListener('dragover', (e) => e.preventDefault());
             item.addEventListener('dragenter', (e) => e.preventDefault());
+            // Reordenação por teclado (a11y): o drag&drop exige mouse.
+            item.addEventListener('keydown', (e) => this.moverPorTeclado(e, item));
         });
 
         // Eventos para remover
@@ -241,6 +245,31 @@ export class PDFMergeFeature extends Feature {
         this.log('Ordem dos PDFs alterada.');
     }
 
+    /**
+     * Reordena por teclado (a11y): o drag&drop exige mouse.
+     *
+     * Alt+↑/↓ move o item focado uma posição. `updateList` re-renderiza
+     * e re-anexa os listeners, então o foco é DEVOLVIDO pelo índice novo
+     * — sem isso o teclado perdia o foco no body a cada movimento.
+     * Restrito a Alt+seta para não sequestrar a rolagem nem o Tab.
+     */
+    moverPorTeclado(e: KeyboardEvent, item: HTMLElement) {
+        if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+        const de = parseInt(item.dataset.index || '', 10);
+        if (Number.isNaN(de) || de < 0 || de >= this.files.length) return;
+        const para = de + (e.key === 'ArrowUp' ? -1 : 1);
+        if (para < 0 || para >= this.files.length) return;  // sem "wrap"
+
+        e.preventDefault();
+        const [movido] = this.files.splice(de, 1);
+        this.files.splice(para, 0, movido);
+        this.updateList();
+        this.log(`"${movido.name}" movido para ${para + 1}º de ${this.files.length}.`);
+
+        const novo = document.querySelector(`#pdf-merge-list .pdf-item[data-index="${para}"]`);
+        (novo as HTMLElement | null)?.focus();
+    }
+
     previewOrder() {
         if (this.files.length === 0) {
             this.log('Adicione PDFs primeiro.');
@@ -252,8 +281,8 @@ export class PDFMergeFeature extends Feature {
         const lista = document.getElementById('pdf-merge-order-list')!;
         lista.innerHTML = this.files.map((f: any, i: number) => `
             <div class="flex items-center gap-2 py-0.5">
-                <span class="w-5 shrink-0 text-right text-zinc-400">${i + 1}.</span>
-                <i data-lucide="file-text" class="shrink-0 text-zinc-400"></i>
+                <span class="w-5 shrink-0 text-right text-zinc-500">${i + 1}.</span>
+                <i data-lucide="file-text" class="shrink-0 text-zinc-500"></i>
                 <span class="min-w-0 break-all">${escapeHtml(f.name)}</span>
             </div>
         `).join('');

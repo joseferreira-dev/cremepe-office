@@ -514,6 +514,34 @@ function cleanup() {
         }
         await shot('home-catalog.png');
 
+        // ===== Reordenação por teclado dos cards (a11y) =====
+        // O drag&drop exige mouse. Alt+↓ move o card focado e o foco
+        // DEVE voltar para ele — o re-render destrói o elemento, então
+        // sem a devolução de foco o teclado "cairia" no body.
+        await evaluate("window.navigateTo('home')");
+        await waitFor("document.querySelectorAll('.quick-card').length >= 2", 8000);
+        const ordemAntes = await evaluate(
+            "Array.from(document.querySelectorAll('.quick-card')).map(c => c.dataset.id)");
+        await evaluate("document.querySelector('.quick-card').focus()");
+        await evaluate(`document.querySelector('.quick-card').dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }))`);
+        const focoVoltou = await waitFor(
+            "document.querySelectorAll('.quick-card')[1] === document.activeElement", 8000);
+        const ordemDepois = await evaluate(
+            "Array.from(document.querySelectorAll('.quick-card')).map(c => c.dataset.id)");
+        if (!focoVoltou) {
+            exceptions.push(`a11y-teclado: foco nao acompanhou o card movido (ordem=${ordemDepois.join(',')})`);
+        } else if (ordemDepois[1] !== ordemAntes[0] || ordemDepois[0] !== ordemAntes[1]) {
+            exceptions.push(`a11y-teclado: ordem nao trocou (${ordemAntes.join(',')} -> ${ordemDepois.join(',')})`);
+        } else {
+            const avisoTxt = await evaluate("document.getElementById('toast')?.textContent || ''");
+            if (!avisoTxt.includes('movido para')) {
+                exceptions.push(`a11y-teclado: aviso de posicao ausente ("${avisoTxt}")`);
+            } else {
+                console.log(`a11y-teclado: Alt+↓ reordenou, manteve o foco e avisou OK (${ordemDepois.join(' > ')})`);
+            }
+        }
+
         // X de remover origem (Coletar Arquivos):1 add ->2 rows -> clique no svg
         await evaluate("window.navigateTo('files', 'collect')");
         await sleep(500);

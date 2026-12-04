@@ -168,6 +168,19 @@ gerado é versionado; rode `build:css` após alterar classes ou
 templates. Ícones são Lucide via `data-lucide` (convertidos em SVG a
 cada render por um `MutationObserver`).
 
+> **Acessibilidade — reordenar sem mouse**: os elementos arrastáveis
+> (cards da Home e itens do Mesclar PDF) são focáveis e aceitam
+> **`Alt`+`↑`/`↓`**, com dica visível. O foco é devolvido ao item após
+> o re-render (senão o teclado caía no `body`) e a nova posição é
+> anunciada — toast na Home, log no Mesclar. O smoke exige que a ordem
+> troque **e** que o foco acompanhe o item.
+
+> **Contraste**: `npm run contrast` (`scripts/contrast.py`) calcula a
+> razão WCAG de cada cor do tema contra os fundos reais, convertendo o
+> `oklch` do Tailwind v4. Todo texto informativo usa `zinc-500` ou mais
+> escuro — `zinc-400` dá apenas **2,63:1**, abaixo do mínimo AA de
+> 4,5:1 (`zinc-500` = 4,83:1; `zinc-600` = 7,73:1).
+
 ### Gate único — rode antes de commitar
 
 ```bash
