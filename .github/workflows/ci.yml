@@ -1,0 +1,87 @@
+# CI — roda o gate completo (as mesmas8 etapas de `npm run gate`).
+#
+# Por que windows-latest e NAO ubuntu: o smoke (scripts/smoke_nav.js) e
+# so-Windows — ele limpa com `taskkill` e spawna
+# `node_modules\.bin\electron.cmd`. Em Linux os dois quebrariam.
+#
+# versions pinadas para casar com o ambiente desenvolvido localmente
+# (node v24, Python3.14 do venv): dependencias estao pinadas no
+# pyproject.toml e o `pip install -e ".[dev]"` foi dry-run testado.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Um run por ref: push seguido cancela o anterior — evita fila com um
+# gate de ~2,5 min (mais instalacao) e gasta menos minutos de Actions.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: gate (8 etapas)
+    runs-on: windows-latest
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Dependencias Node (lockfile)
+        run: npm ci
+
+      # shell: cmd para o `".[dev]"` nao passar por nenhuma interpretacao
+      # de aspas do PowerShell. O gate acha o python em venv/ por conta
+      # propria (scripts/gate.js).
+      - name: Dependencias Python (venv)
+        shell: cmd
+        run: |
+          python -m venv venv
+          venv\Scripts\python.exe -m pip install --upgrade pip
+          venv\Scripts\python.exe -m pip install -e ".[dev]"
+
+      # Tesseract nao vai ao repositorio (gitignored) e tests/test_ocr.py
+      # exige os dois motores. Cacheia o download (SHA256 verificado em
+      # scripts/build-tesseract.js) E a extracao: com vendor/tesseract
+      # completo o script nem roda (`jaPronto()`).
+      - name: Cache do Tesseract
+        uses: actions/cache@v4
+        with:
+          path: |
+            vendor/.cache
+            vendor/tesseract
+          key: tesseract-${{ runner.os }}-${{ hashFiles('scripts/build-tesseract.js') }}
+
+      - name: Tesseract embutido
+        run: npm run build:tesseract
+
+      - name: Gate (8 etapas)
+        run: npm run gate
+
+      # Screenshots do smoke + logs viram artefato só quando algo falha
+      # (debugar CI cego e o pior). if-no-files-found: ignore para nunca
+      # falhar o job por causa do proprio upload.
+      - name: Diagnostico (apenas em falha)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostico-${{ github.run_id }}
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/cremepe-shots/
+            ${{ github.workspace }}/**/*.log

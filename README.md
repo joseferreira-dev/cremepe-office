@@ -1,5 +1,7 @@
 # CREMEPE Office
 
+[![CI](https://github.com/joseferreira-dev/cremepe-office/actions/workflows/ci.yml/badge.svg)](https://github.com/joseferreira-dev/cremepe-office/actions/workflows/ci.yml)
+
 Aplicação desktop para gerenciamento de arquivos, PDFs, documentos Word e planilhas.
 
 ## Tecnologias
@@ -218,6 +220,25 @@ Ele derivava de um caminho absoluto hardcoded — hoje usa
 > **Nota:** o smoke escolhe uma porta de debug **livre** em runtime. Uma
 > porta fixa era frágil: já observamos um socket órfão (PID inexistente,
 > segurado pelo kernel) que impedia o Electron de nascer com CDP.
+
+### CI — GitHub Actions
+
+`.github/workflows/ci.yml` roda o **mesmo `npm run gate`** a cada push em
+`main` e a cada pull request:
+
+- **`windows-latest`, não Ubuntu**: o smoke usa `taskkill` na limpeza e
+  spawna `node_modules\.bin\electron.cmd` — em Linux os dois quebrariam.
+- `npm ci` (o `package-lock.json` é versionado) + `pip install -e ".[dev]"`
+  num venv criado na hora, com versões casadas com o ambiente local
+  (Node 24, Python 3.14).
+- **Tesseract** não vai ao repositório (`/vendor/tesseract/` no
+  `.gitignore`) e `tests/test_ocr.py` exige os dois motores: o passo roda
+  `npm run build:tesseract` com cache de `vendor/.cache` **e** de
+  `vendor/tesseract` — com a árvore completa o script nem roda
+  (`jaPronto()`).
+- Em falha, os screenshots do smoke e os logs viram **artefato**, para
+  debugar sem ter que reproduzir localmente.
+- `concurrency` cancela runs anteriores da mesma ref (evita fila).
 
 ### Logs
 
