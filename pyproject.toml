@@ -41,6 +41,8 @@ dependencies = [
 dev = [
     "pytest>=8.0",
     "pyinstaller>=6.0",
+    # cobertura: roda junto do gate (etapa pytest) com --cov-fail-under
+    "pytest-cov>=5.0",
 ]
 
 # O backend e um conjunto de packages top-level vivendo em backend/

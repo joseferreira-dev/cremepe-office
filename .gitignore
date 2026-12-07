@@ -39,3 +39,5 @@ logs/
 project_snapshot.txt
 compile.py
 /gate.log
+.coverage
+/coverage/

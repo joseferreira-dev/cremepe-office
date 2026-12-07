@@ -17,5 +17,14 @@ export default defineConfig({
         // Sem isso o setup de DOM antecipado não pega imports de módulos
         // que tocam window no carregamento.
         environmentOptions: { jsdom: { url: 'http://localhost/' } },
+        coverage: {
+            provider: 'v8',
+            reporter: ['text'],
+            // Piso, não meta: medido em12/2026 =6,75% (só4 módulos têm
+            // teste unitário; o resto é wiring de UI coberto pelo smoke).
+            // Serve para NÃO REGREDIR — se alguém apagar teste ou entrar
+            // módulo grande sem teste, o gate falha.
+            thresholds: { statements: 6, lines: 6 },
+        },
     },
 });

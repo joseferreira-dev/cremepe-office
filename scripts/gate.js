@@ -39,7 +39,11 @@ const ETAPAS = [
     ['check:classes', python, ['scripts/check_frontend_classes.py']],
     ['contrast', python, ['scripts/contrast.py']],
     ['smoke (UI)', 'npm', ['run', 'smoke']],
-    ['pytest (backend)', python, ['-m', 'pytest', '-q']],
+    ['pytest (backend)', python, ['-m', 'pytest', '-q',
+        '--cov=backend', '--cov-report=term:skip-covered',
+        // piso medido em12/2026 =68%; margem para deriva, mas trava
+        // regressão (apagar teste derruba abaixo e o gate falha)
+        '--cov-fail-under=65']],
     ['audit funcional', python, ['scripts/audit_functional.py']],
 ];
 

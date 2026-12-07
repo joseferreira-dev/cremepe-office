@@ -219,14 +219,23 @@ Roda as **10 etapas em ordem, parando no primeiro erro** (~2 min):
 |---|---|---|
 | 1 | `typecheck` | `npx tsc --noEmit` |
 | 2 | `lint` | `npx eslint frontend/**/*.ts` |
-| 3 | `test:frontend` | unitários do renderer (`vitest run`, jsdom) |
+| 3 | `test:frontend` | unitários do renderer (`vitest run --coverage`, piso 6%) |
 | 4 | `build:ts` | esbuild → `frontend/dist/` |
 | 5 | `build:css` | tailwind → `frontend/css/tailwind.css` |
 | 6 | `check:classes` | toda classe de template existe no CSS |
 | 7 | `contrast` | contraste WCAG de bordas/controles (`scripts/contrast.py`) |
 | 8 | `smoke (UI)` | Electron real via CDP (`scripts/smoke_nav.js`) |
-| 9 | `pytest` | suíte do backend |
+| 9 | `pytest` | suíte do backend + **cobertura** (piso 65%) |
 | 10 | `audit funcional` | `scripts/audit_functional.py` — reporta o **49/49** |
+
+**Cobertura** (medida em 12/2026): backend **68%** · frontend **6,75%**.
+Os números são **pisos, não metas** — travam a regressão: apagar um teste
+ou entrar um módulo grande sem teste derruba abaixo e o gate falha.
+O frontend é baixo porque a maior parte do código é *wiring* de UI das
+35 features, que o **smoke** cobre de ponta a ponta no Electron; os
+unitários cobrem a lógica isolável (`favorites`, `toast`, `undo`,
+`search`). Subir de verdade exige mais testes, não threshold maior.
+
 
 O `scripts/audit_functional.py` exercita **todas** as funcionalidades da
 API com dados reais (fixtures próprias + validação do efeito no disco).
