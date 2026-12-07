@@ -441,6 +441,12 @@ def add_watermark(
     output_path = Path(output_path).resolve()
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
+    # Exige o Word ANTES de qualquer uso do COM (inclusive a conversao de
+    # .doc): sem isto, quem nao tem Word levava o erro cru do COM
+    # (-2147221005 'Invalid class string') em vez da DependencyError
+    # amigavel que o README documenta.
+    _require_word()
+
     temp_docx = None
     if input_path.suffix.lower() == '.doc':
         temp_docx = convert_doc_to_docx(input_path)
@@ -627,6 +633,10 @@ def insert_file_path(
         raise ValueError(
             "Posição inválida. Use: top, bottom, left ou right."
         )
+
+    # Exige o Word ANTES de qualquer uso do COM — mesma razao de
+    # add_watermark: mensagem amigavel em vez do erro cru do COM.
+    _require_word()
 
     CM_TO_PT = 28.3464567
     margin_pt = margin_cm * CM_TO_PT

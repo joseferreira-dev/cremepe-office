@@ -38,3 +38,4 @@ logs/
 # Outros
 project_snapshot.txt
 compile.py
+/gate.log

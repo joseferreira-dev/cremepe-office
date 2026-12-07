@@ -70,12 +70,24 @@ jobs:
       - name: Tesseract embutido
         run: npm run build:tesseract
 
+      # Tee-Object leva a saida COMPLETA para gate.log, que vai no
+      # artefato — sem isto uma falha na CI so seria diagnosticavel
+      # pedindo o log na mao (e a API de logs do GitHub exige admin).
+      # `exit $LASTEXITCODE` deixa explicito que o codigo de saida e o
+      # do npm, nao o do Tee-Object.
       - name: Gate (8 etapas)
-        run: npm run gate
+        shell: pwsh
+        run: |
+          npm run gate 2>&1 | Tee-Object -FilePath gate.log
+          exit $LASTEXITCODE
 
-      # Screenshots do smoke + logs viram artefato só quando algo falha
-      # (debugar CI cego e o pior). if-no-files-found: ignore para nunca
-      # falhar o job por causa do proprio upload.
+      # Screenshots do smoke, backend.log e o gate.log viram artefato so
+      # quando algo falha (debugar CI cego e o pior).
+      # ATENCAO: `${{ runner.temp }}` e `D:\a\_temp`, mas o Node grava em
+      # `%TEMP%` (C:\Users\...\AppData\Local\Temp) — por isso os
+      # caminhos usam curinga em vez de runner.temp.
+      # if-no-files-found: ignore para nunca falhar o job por causa do
+      # proprio upload.
       - name: Diagnostico (apenas em falha)
         if: failure()
         uses: actions/upload-artifact@v4
@@ -83,5 +95,7 @@ jobs:
           name: diagnostico-${{ github.run_id }}
           if-no-files-found: ignore
           path: |
-            ${{ runner.temp }}/cremepe-shots/
+            gate.log
+            C:\Users\*\AppData\Local\Temp\cremepe-shots\
+            C:\Users\*\AppData\Roaming\cremepe-office\logs\
             ${{ github.workspace }}/**/*.log

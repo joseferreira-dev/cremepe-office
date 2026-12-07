@@ -2449,6 +2449,7 @@ def test_rota_word_extract_images(client, tmp_path):
 
 def test_rota_word_watermark(client, tmp_path):
     from helpers import post_sync
+    _require_word()   # rota exige Word COM — pulado sem MS Word (CI)
     doc = _make_docx(tmp_path / 'marca.docx', 'documento a marcar')
     out = tmp_path / 'marcado.docx'
 
@@ -2474,6 +2475,7 @@ def test_rota_word_watermark_preview(client):
 
 def test_rota_word_filepath(client, tmp_path):
     from helpers import post_sync
+    _require_word()   # rota exige Word COM — pulado sem MS Word (CI)
     doc = _make_docx(tmp_path / 'doc.docx', 'conteudo do doc')
     out = tmp_path / 'doc_com_caminho.docx'
 

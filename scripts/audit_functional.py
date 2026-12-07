@@ -125,11 +125,22 @@ BIG_SHA = hashlib.sha256(BIG.read_bytes()).hexdigest()
 results = []
 
 
+class Pulado(Exception):
+    """Caso não aplicável neste ambiente (ex.: MS Word ausente).
+
+    Não é falha: o recurso existe no produto, só não pode ser exercitado
+    aqui. watermark/filepath exigem o Word COM, que a CI não instala.
+    """
+
+
 def case(name, fn):
     try:
         fn()
         results.append((name, True, ""))
         print(f"[OK ] {name}")
+    except Pulado as exc:
+        results.append((name, None, str(exc)[:200]))
+        print(f"[SKIP] {name} -> {exc}")
     except Exception as e:  # noqa: BLE001
         results.append((name, False, str(e)[:200]))
         print(f"[FAIL] {name} -> {e}")
@@ -577,7 +588,21 @@ def t_word_extract_images():
     body = ok_body(r, "count")
     expect(body["count"] == 1, f"esperava1 imagem real, veio {body}")
 
+def _exige_word():
+    """Levanta Pulado se o MS Word (COM) não estiver instalado."""
+    try:
+        import win32com.client
+    except ImportError as exc:
+        raise Pulado(f"pywin32 ausente: {exc}") from exc
+    try:
+        w = win32com.client.Dispatch("Word.Application")
+        w.Quit()
+    except Exception as exc:  # noqa: BLE001
+        raise Pulado(f"MS Word (COM) indisponivel: {exc}") from exc
+
+
 def t_word_watermark():
+    _exige_word()
     out = WS / "marcado.docx"
     r = post_sync(client, "/api/word/watermark", json={
         "input_path": str(DOC1), "output_path": str(out),
@@ -591,6 +616,7 @@ def t_word_watermark_preview():
     ok_body(r)
 
 def t_word_filepath():
+    _exige_word()
     out = WS / "com_caminho.docx"
     r = post_sync(client, "/api/word/filepath", json={
         "input_path": str(DOC1), "output_path": str(out),
@@ -704,11 +730,18 @@ for name, fn in CASES:
 
 print("\n" + "=" * 60)
 passed = sum(1 for _, ok, _ in results if ok)
-print(f"RESULTADO: {passed}/{len(results)} funcionalidades OK")
-fails = [(n, d) for n, ok, d in results if not ok]
+pulados = [(n, d) for n, ok, d in results if ok is None]
+extra = (f" ({len(pulados)} pulada(s): recurso indisponivel aqui)"
+         if pulados else "")
+print(f"RESULTADO: {passed}/{len(results)} funcionalidades OK{extra}")
+fails = [(n, d) for n, ok, d in results if ok is False]
 if fails:
     print("\nFALHAS:")
     for n, d in fails:
+        print(f"  - {n}: {d}")
+if pulados:
+    print("\nPULADAS (recurso indisponivel neste ambiente):")
+    for n, d in pulados:
         print(f"  - {n}: {d}")
 print(f"\nworkspace: {WS}")
 sys.exit(1 if fails else 0)
