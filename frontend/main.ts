@@ -185,7 +185,12 @@ function getBackendPath(): { cmd: string; args: string[]; isPython: boolean } {
     } else {
         let exePath;
         if (process.platform === 'win32') {
-            exePath = path.join(process.resourcesPath, 'backend.exe');
+            // one-dir (padrão): resources/backend/backend.exe
+            exePath = path.join(process.resourcesPath, 'backend', 'backend.exe');
+            if (!fs.existsSync(exePath)) {
+                // layout legado one-file: resources/backend.exe
+                exePath = path.join(process.resourcesPath, 'backend.exe');
+            }
         } else {
             exePath = path.join(path.dirname(app.getPath('exe')), 'backend');
         }

@@ -81,6 +81,10 @@ async function waitForHealth(timeoutMs) {
 function cleanup() {
     try { spawnSync('taskkill', ['/F', '/IM', 'electron.exe', '/T'], { stdio: 'ignore' }); } catch (e) { /* */ }
     try { spawnSync('taskkill', ['/F', '/IM', 'python.exe', '/T'], { stdio: 'ignore' }); } catch (e) { /* */ }
+    // backend.exe (app empacotado/testado manualmente) seguraria a
+    // porta5000 e o smoke nasceria contra um backend que NAO e o dele.
+    // O taskkill de python.exe nao pega: o nome do processo e outro.
+    try { spawnSync('taskkill', ['/F', '/IM', 'backend.exe', '/T'], { stdio: 'ignore' }); } catch (e) { /* */ }
     // NOTA: nao adianta "matar por porta" (netstat + taskkill /PID) — ja
     // observamos um socket ORFÃO na9222 cujo PID nao existe em lugar
     // nenhum (nem Get-Process, nem CIM, nem taskkill): o kernel segura o

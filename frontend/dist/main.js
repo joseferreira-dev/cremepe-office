@@ -255,7 +255,10 @@ function getBackendPath() {
   } else {
     let exePath;
     if (process.platform === "win32") {
-      exePath = import_path2.default.join(process.resourcesPath, "backend.exe");
+      exePath = import_path2.default.join(process.resourcesPath, "backend", "backend.exe");
+      if (!import_fs2.default.existsSync(exePath)) {
+        exePath = import_path2.default.join(process.resourcesPath, "backend.exe");
+      }
     } else {
       exePath = import_path2.default.join(import_path2.default.dirname(import_electron.app.getPath("exe")), "backend");
     }

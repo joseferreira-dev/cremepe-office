@@ -74,8 +74,13 @@ def _embutido() -> list:
     if home:
         raizes.append(home)
     if getattr(sys, "frozen", False):
-        # backend.exe (PyInstaller one-file) e tesseract/ ficam em resources/
-        raizes.append(os.path.join(os.path.dirname(sys.executable), "tesseract"))
+        # backend.exe e tesseract/ ficam em resources/:
+        #  - one-file: exe em resources/backend.exe -> dirname = resources/
+        #  - one-dir : exe em resources/backend/    -> sobe um nível
+        # As duas viram candidatas; quem tiver tesseract.exe vence.
+        base = os.path.dirname(sys.executable)
+        raizes.append(os.path.join(base, "tesseract"))
+        raizes.append(os.path.join(os.path.dirname(base), "tesseract"))
     # dev: <repo>/vendor/tesseract (backend/services/pdf_ocr.py -> parents[2])
     raizes.append(str(Path(__file__).resolve().parents[2] / "vendor" / "tesseract"))
     return raizes

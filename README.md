@@ -308,14 +308,18 @@ O instalador final (`.exe`) inclui o frontend Electron, o backend Python empacot
      cd backend
      ..\venv\Scripts\python.exe -m PyInstaller --noconfirm backend.spec
      ```
-   - Após a conclusão, o executável estará em `backend/dist/backend.exe` (~167 MB — ignorado pelo Git).
+   - Após a conclusão, a pasta `backend/dist/backend/` conterá o
+     `backend.exe` + `_internal/` (~167 MB — ignorado pelo Git).
+     **One-dir, não one-file**: o one-file extraía ~167 MB para o temp
+     **a cada execução** — medido, custava ~14 s de arranque (3,5 s no
+     dev contra 17,6 s no exe), tempo todo gasto na splash.
    - Volte para a raiz do projeto:
      ```bash
      cd ..
      ```
    - **Validação rápida** (opcional, sem ocupar a porta do dev):
      ```bash
-     set PORT=5001 && backend\dist\backend.exe
+     set PORT=5001 && backend\dist\backend\backend.exe
      # em outro terminal: curl http://127.0.0.1:5001/api/health
      ```
 
@@ -344,7 +348,7 @@ O instalador final (`.exe`) inclui o frontend Electron, o backend Python empacot
 ### Solução de problemas comuns
 
 - **Erro ao compilar o backend com PyInstaller**: nas dependências atuais (pikepdf, cryptography, PyMuPDF, pdf2docx...) o build **compila limpo**, sem `--hidden-import`. Se você adicionar dependências novas e o exe falhar ao iniciar, adicione os imports em `backend/backend.spec` (`hiddenimports`) ou instale `pyinstaller-hooks-contrib`.
-- **O instalador não inicia o backend**: Verifique se o `backend.exe` foi copiado para `resources/` dentro do app instalado. O caminho usado em `frontend/main.ts` (`process.resourcesPath`) deve apontar para o local correto.
+- **O instalador não inicia o backend**: verifique se `resources/backend/` existe dentro do app instalado (layout one-dir; o legado one-file teria `resources/backend.exe`). O caminho usado em `frontend/main.ts` (`process.resourcesPath`) deve apontar para o local correto.
 - **OCR diz que o Tesseract não foi encontrado**: no app instalado a pasta `resources/tesseract/` deveria existir (instalação incompleta — refaça o build); em desenvolvimento rode `npm run build:tesseract`. Quem já tem o Tesseract instalado no sistema continua funcionando como alternativa.
 - **`build:tesseract` falha com "7-Zip nao encontrado"**: instale o 7‑Zip ou defina `SEVEN_ZIP` apontando para o `7z.exe`. (O instalador do Tesseract pediria elevação de administrador; extrair com 7‑Zip evita isso.)
 - **Porta 5000 em uso**: a porta é definida em **`frontend/config.json`**
