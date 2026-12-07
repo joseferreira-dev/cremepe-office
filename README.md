@@ -273,6 +273,25 @@ Ele derivava de um caminho absoluto hardcoded — hoje usa
   debugar sem ter que reproduzir localmente.
 - `concurrency` cancela runs anteriores da mesma ref (evita fila).
 
+### CI do instalador — o entregável
+
+`.github/workflows/installer.yml` é **separado** do gate, porque valida
+outra coisa: o gate testa o **código**, mas a **cadeia de empacotamento**
+(`backend.spec` → PyInstaller → `extraResources` → `electron-builder` →
+app) ninguém testava — se alguém quebrasse o spec, a CI ficava verde e o
+instalador falharia só na mão de quem fosse distribuir.
+
+- **Gatilhos**: push em `main`, tag `v*`, `workflow_dispatch` (manual) e
+  semanal (domingo 07:00 UTC). Não roda em PR — o gate já cobre.
+- **~8 min** (PyInstaller + electron-builder), com `timeout-minutes: 30`.
+- **Valida em dois pontos**: o `backend.exe` recém-compilado precisa
+  subir e responder `health`, e o backend **dentro do `win-unpacked`**
+  precisa fazer o mesmo — é ali que um `_internal` incompleto aparece
+  (o PyInstaller sozinho não acusaria).
+- **Confere o layout**: `resources/backend/backend.exe`,
+  `_internal/`, `tesseract.exe` e os idiomas `por`+`eng`.
+- Publica o `.exe` como **artefato** (retenção de30 dias).
+
 ### Logs
 
 O backend grava `backend.log` (com rotação) no diretório definido por
