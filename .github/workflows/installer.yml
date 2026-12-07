@@ -187,7 +187,26 @@ jobs:
             }
           }
           if ($motivo.Length -gt 135) { $motivo = $motivo.Substring(0, 135) }
-          gh api --method POST "repos/$env:GITHUB_REPOSITORY/statuses/$env:GITHUB_SHA" `
-            -f state=failure -f context="instalador/build" -f description="$motivo" |
-            Out-Null
-          Write-Output ("status publicado: " + $motivo)
+
+          # REST direto com o header no lugar: o `gh` falhou com
+          # "GH_TOKEN is not set" mesmo com o env declarado — tiramos o
+          # gh da equacao. Nunca derruba o job (ele ja esta falhando).
+          try {
+            if (-not $env:GH_TOKEN) { throw 'GH_TOKEN vazio' }
+            $hdr = @{
+              Authorization  = "Bearer $($env:GH_TOKEN)"
+              Accept         = 'application/vnd.github+json'
+              'User-Agent'   = 'installer-ci'
+            }
+            $corpo = @{
+              state       = 'failure'
+              context     = 'instalador/build'
+              description = $motivo
+            } | ConvertTo-Json
+            Invoke-RestMethod -Method Post `
+              -Uri "https://api.github.com/repos/$($env:GITHUB_REPOSITORY)/statuses/$($env:GITHUB_SHA)" `
+              -Headers $hdr -Body $corpo -ContentType 'application/json' | Out-Null
+            Write-Output ("status publicado: " + $motivo)
+          } catch {
+            Write-Output ("NAO publicou o status: " + $_.Exception.Message)
+          }
