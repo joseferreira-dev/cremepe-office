@@ -46,6 +46,16 @@ export function initGlobalSearch(): void {
     };
 
     const render = () => {
+        // Consulta vazia: FECHA. Sem este ramo, filtrar() fechava e o
+        // "sem resultados" abaixo reabria o dropdown com
+        // `Nenhuma funcionalidade para ""` — o usuário limpava o campo
+        // e o dropdown ficava aberto (o smoke não pegava: ele usa Enter,
+        // que chama fechar()).
+        if (!input.value.trim()) {
+            fechar();
+            box.innerHTML = '';
+            return;
+        }
         const hits = filtrar();
         if (!hits.length) {
             box.innerHTML = `<div class="gs-empty">Nenhuma funcionalidade para

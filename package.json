@@ -8,6 +8,8 @@
         "start-backend": "node scripts/run-backend.js",
         "dev": "npm run build:ts && concurrently \"npm run watch:ts\" \"npm run start-backend\" \"npm run electron\"",
         "lint": "eslint \"frontend/**/*.ts\"",
+        "test:frontend": "vitest run",
+        "watch:test": "vitest",
         "typecheck": "tsc --noEmit",
         "gate": "node scripts/gate.js",
         "build:ts": "node scripts/build-ts.js",
@@ -68,8 +70,10 @@
         "electron-builder": "^26.15.3",
         "esbuild": "^0.28.2",
         "eslint": "^10.14.0",
+        "jsdom": "^31.0.1",
         "tailwindcss": "^4.3.5",
         "typescript": "^6.0.3",
-        "typescript-eslint": "^8.73.0"
+        "typescript-eslint": "^8.73.0",
+        "vitest": "^5.1.2"
     }
 }

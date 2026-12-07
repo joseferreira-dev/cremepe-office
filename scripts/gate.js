@@ -7,12 +7,13 @@
 // electron/python na limpeza; por ultimo os gates de backend):
 //   1 typecheck      npx tsc --noEmit
 //   2 lint           npx eslint frontend/**/*.ts
-//   3 build:ts       esbuild (4 alvos)
-//   4 build:css      tailwind (input.css -> tailwind.css)
-//   5 check:classes  classes dos templates existem no CSS gerado
-//   6 smoke          UI real em Electron (CDP)
-//   7 pytest         suite do backend
-//   8 audit          auditoria funcional49/49 (scripts/audit_functional.py)
+//   3 test:frontend  vitest run (unitarios do renderer, jsdom)
+//   4 build:ts       esbuild (4 alvos)
+//   5 build:css      tailwind (input.css -> tailwind.css)
+//   6 check:classes  classes dos templates existem no CSS gerado
+//   7 smoke          UI real em Electron (CDP)
+//   8 pytest         suite do backend
+//   9 audit          auditoria funcional49/49 (scripts/audit_functional.py)
 const { spawnSync } = require('child_process');
 const { existsSync } = require('fs');
 const path = require('path');
@@ -31,6 +32,7 @@ const WIN = process.platform === 'win32';
 const ETAPAS = [
     ['typecheck', 'npx', ['tsc', '--noEmit']],
     ['lint', 'npx', ['eslint', 'frontend/**/*.ts']],
+    ['test:frontend', 'npm', ['run', 'test:frontend']],
     ['build:ts', 'npm', ['run', 'build:ts']],
     ['build:css', 'npm', ['run', 'build:css']],
     ['check:classes', python, ['scripts/check_frontend_classes.py']],

@@ -168,10 +168,20 @@ npm run typecheck      # tsc --noEmit (0 erros = ok)
 npm run build:ts       # compila o TS -> dist/app.js, dist/main.js, dist/preload.js
 npm run watch:ts       # rebuild incremental ao salvar (usado pelo npm run dev)
 npm run lint           # eslint frontend/**/*.ts (0 erros = ok)
+npm run test:frontend  # testes unitários do renderer (vitest + jsdom)
+npm run watch:test     # watch — re-roda ao salvar
 npm run build:css      # gera frontend/css/tailwind.css a partir de input.css
 npm run watch:css      # rebuild em modo watch (desenvolvimento)
 npm run check:classes  # toda classe dos templates precisa existir no CSS
 ```
+
+**Testes unitários do frontend** moram em `frontend/js/__tests__/` e rodam
+com **Vitest + jsdom** (`vitest.config.mts`). São a camada que o smoke não
+cobre: o smoke valida a UI montada no Electron, os unitários isolam a
+lógica — `favorites.ts` (toggle/persistência dos atalhos), `toast.ts` (o
+aviso que substitui o `alert()`), `undo.ts` (barra de desfazer ligada ao
+`api.ts`) e `search.ts` (busca global). Já pegaram bug: limpar o campo da
+busca reabria o dropdown com `Nenhuma funcionalidade para ""`.
 
 O CSS é gerado a partir de `frontend/css/input.css` (tema com a paleta
 brand, design system em `@layer components` — botões, campos, cards,
@@ -199,18 +209,19 @@ cada render por um `MutationObserver`).
 npm run gate
 ```
 
-Roda as **8 etapas em ordem, parando no primeiro erro** (~2 min):
+Roda as **9 etapas em ordem, parando no primeiro erro** (~2 min):
 
 | # | Etapa | O que faz |
 |---|---|---|
 | 1 | `typecheck` | `npx tsc --noEmit` |
 | 2 | `lint` | `npx eslint frontend/**/*.ts` |
-| 3 | `build:ts` | esbuild → `frontend/dist/` |
-| 4 | `build:css` | tailwind → `frontend/css/tailwind.css` |
-| 5 | `check:classes` | toda classe de template existe no CSS |
-| 6 | `smoke (UI)` | Electron real via CDP (`scripts/smoke_nav.js`) |
-| 7 | `pytest` | suíte do backend |
-| 8 | `audit funcional` | `scripts/audit_functional.py` — reporta o **49/49** |
+| 3 | `test:frontend` | unitários do renderer (`vitest run`, jsdom) |
+| 4 | `build:ts` | esbuild → `frontend/dist/` |
+| 5 | `build:css` | tailwind → `frontend/css/tailwind.css` |
+| 6 | `check:classes` | toda classe de template existe no CSS |
+| 7 | `smoke (UI)` | Electron real via CDP (`scripts/smoke_nav.js`) |
+| 8 | `pytest` | suíte do backend |
+| 9 | `audit funcional` | `scripts/audit_functional.py` — reporta o **49/49** |
 
 O `scripts/audit_functional.py` exercita **todas** as funcionalidades da
 API com dados reais (fixtures próprias + validação do efeito no disco).

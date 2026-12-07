@@ -1,4 +1,4 @@
-# CI — roda o gate completo (as mesmas8 etapas de `npm run gate`).
+# CI — roda o gate completo (as mesmas9 etapas de `npm run gate`).
 #
 # Por que windows-latest e NAO ubuntu: o smoke (scripts/smoke_nav.js) e
 # so-Windows — ele limpa com `taskkill` e spawna
@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   gate:
-    name: gate (8 etapas)
+    name: gate (9 etapas)
     runs-on: windows-latest
     timeout-minutes: 40
 
@@ -75,7 +75,7 @@ jobs:
       # pedindo o log na mao (e a API de logs do GitHub exige admin).
       # `exit $LASTEXITCODE` deixa explicito que o codigo de saida e o
       # do npm, nao o do Tee-Object.
-      - name: Gate (8 etapas)
+      - name: Gate (9 etapas)
         shell: pwsh
         run: |
           npm run gate 2>&1 | Tee-Object -FilePath gate.log

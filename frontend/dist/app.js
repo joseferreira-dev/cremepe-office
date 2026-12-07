@@ -7788,6 +7788,11 @@ function initGlobalSearch() {
     ).slice(0, MAX_RESULTADOS);
   };
   const render = () => {
+    if (!input.value.trim()) {
+      fechar();
+      box.innerHTML = "";
+      return;
+    }
     const hits = filtrar();
     if (!hits.length) {
       box.innerHTML = `<div class="gs-empty">Nenhuma funcionalidade para
