@@ -164,17 +164,27 @@ jobs:
 
       # Motivo da falha num STATUS DO COMMIT: a API de logs exige admin,
       # mas o status e legivel sem autenticação — e aparece no commit.
+      # Sempre devolve uma linha REAL do build.log (ou o estado dele),
+      # nunca um texto generico: foi assim que a run #2 ficou ilegivel.
       - name: Publica o motivo no status do commit
         if: failure()
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $motivo = 'falhou antes de gerar build.log'
-          if (Test-Path build.log) {
-            $linhas = Select-String -Path build.log -Pattern 'ERROR|Error:|error TS|ECONN|ENOENT|no space' |
-                      Select-Object -Last 3
-            if ($linhas) { $motivo = ($linhas | ForEach-Object { $_.Line.Trim() }) -join ' | ' }
+          if (-not (Test-Path build.log)) {
+            $motivo = 'build.log AUSENTE (passo falhou antes de escreve-lo)'
+          } else {
+            $linhas = @(Get-Content build.log | Where-Object { $_.Trim() -ne '' })
+            if ($linhas.Count -eq 0) {
+              $motivo = 'build.log VAZIO'
+            } else {
+              $erro = $linhas | Where-Object {
+                $_ -match 'ERROR|Error:|error TS|ECONN|ENOENT|no space|cannot|Cannot|failed|⨯'
+              } | Select-Object -Last 1
+              if (-not $erro) { $erro = $linhas[$linhas.Count - 1] }
+              $motivo = $erro.Trim()
+            }
           }
           if ($motivo.Length -gt 135) { $motivo = $motivo.Substring(0, 135) }
           gh api --method POST "repos/$env:GITHUB_REPOSITORY/statuses/$env:GITHUB_SHA" `
