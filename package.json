@@ -20,7 +20,7 @@
         "contrast": "python scripts/contrast.py",
         "smoke": "node scripts/smoke_nav.js",
         "predist": "npm run build:ts && npm run build:css && npm run build:tesseract",
-        "dist": "electron-builder",
+        "dist": "electron-builder --publish never",
         "build:tesseract": "node scripts/build-tesseract.js"
     },
     "build": {

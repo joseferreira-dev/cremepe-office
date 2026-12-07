@@ -363,6 +363,11 @@ O instalador final (`.exe`) inclui o frontend Electron, o backend Python empacot
    ```
    O `predist` roda automaticamente antes: compila o TypeScript, gera o CSS **e prepara o Tesseract** (`npm run build:tesseract` → baixa o binário oficial + idiomas `por`/`eng` para `vendor/tesseract/`, com SHA256 fixado; é preciso internet só na primeira vez — depois usa o cache). Em seguida o `electron-builder` cria o instalador NSIS (Windows) na pasta `dist/`.
 
+   > O script é `electron-builder --publish never` **de propósito**: sem
+   > isso, ao detectar `CI=true` (GitHub Actions) ele liga a publicação
+   > implícita e falha com *"GitHub Personal Access Token is not set"* —
+   > erro que não aparece localmente, onde `CI` não existe.
+
 6. **Localize o instalador**:
    - O arquivo gerado será algo como `dist/CREMEPE Office Setup.exe`.
    - Este instalador contém todo o aplicativo, o backend embutido **e a pasta `resources/tesseract/`**. Ao ser executado, o backend será iniciado automaticamente em segundo plano.
