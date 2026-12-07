@@ -14,6 +14,14 @@
 # PyInstaller sozinho não acusaria).
 name: Instalador
 
+# statuses:write para publicar o MOTIVO da falha no status do commit —
+# a API de logs do GitHub exige admin, então sem isto uma falha só
+# seria diagnosticável pedindo o log na mão (e o commit status é
+# legível sem autenticação).
+permissions:
+  contents: read
+  statuses: write
+
 on:
   push:
     branches: [main]
@@ -92,8 +100,13 @@ jobs:
           Write-Output ("backend.exe saudavel em " + [int]((Get-Date)-$t0).TotalSeconds + "s")
           Get-Process -Name backend -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.Id -Force }
 
+      # Tee-Object leva a saida COMPLETA para build.log — sem isto uma
+      # falha so seria diagnosticavel pedindo o log na mao.
       - name: Gera o instalador (predist + electron-builder)
-        run: npm run dist
+        shell: pwsh
+        run: |
+          npm run dist 2>&1 | Tee-Object -FilePath build.log
+          exit $LASTEXITCODE
 
       # Ponto de validação 2: o layout empacotado. Um _internal
       # incompleto só aparece aqui — o PyInstaller sozinho não acusaria.
@@ -136,3 +149,35 @@ jobs:
           path: dist/*.exe
           if-no-files-found: error
           retention-days: 30
+
+      # ---- diagnostico, so quando algo falhou ----
+      - name: Log do build (artefato, so em falha)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-${{ github.sha }}
+          if-no-files-found: ignore
+          path: |
+            build.log
+            dist/builder-debug.yml
+            dist/builder-effective-config.yaml
+
+      # Motivo da falha num STATUS DO COMMIT: a API de logs exige admin,
+      # mas o status e legivel sem autenticação — e aparece no commit.
+      - name: Publica o motivo no status do commit
+        if: failure()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $motivo = 'falhou antes de gerar build.log'
+          if (Test-Path build.log) {
+            $linhas = Select-String -Path build.log -Pattern 'ERROR|Error:|error TS|ECONN|ENOENT|no space' |
+                      Select-Object -Last 3
+            if ($linhas) { $motivo = ($linhas | ForEach-Object { $_.Line.Trim() }) -join ' | ' }
+          }
+          if ($motivo.Length -gt 135) { $motivo = $motivo.Substring(0, 135) }
+          gh api --method POST "repos/$env:GITHUB_REPOSITORY/statuses/$env:GITHUB_SHA" `
+            -f state=failure -f context="instalador/build" -f description="$motivo" |
+            Out-Null
+          Write-Output ("status publicado: " + $motivo)
