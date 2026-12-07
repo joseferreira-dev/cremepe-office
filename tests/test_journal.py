@@ -22,6 +22,12 @@ def _pasta_diario() -> Path:
     return Path(os.environ["CREMEPE_JOURNAL_DIR"])
 
 
+def _ler_diario() -> list:
+    import json
+    p = _pasta_diario() / "journal.json"
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
 # ---------------------------------------------------------------- unitario
 
 
@@ -184,3 +190,46 @@ def test_desfazer_completo_limpa_o_backup(diario, tmp_path):
     assert r["ok"] is True
     assert (dst / "doc.txt").read_text(encoding="utf-8") == "ANTIGO"
     assert not any(pasta_backup.iterdir()), "backup nao limpo apos desfazer"
+
+
+# ============================ ids ============================
+
+def test_novo_id_e_unico_no_mesmo_segundo(diario):
+    """Nenhuma colisão, mesmo disparando tudo no mesmo segundo.
+
+    Ids repetidos (granularidade de1s) faziam `atualizar()` marcar TODAS
+    as operações daquele segundo como desfeitas — sem ter desfeito nada
+    em disco para as irmãs. Bug encontrado na validação do backend.exe.
+    """
+    from utils.journal import novo_id
+    ids = {novo_id() for _ in range(500)}
+    assert len(ids) == 500, f"colisao de id: {len(ids)} unicos de500"
+
+
+def test_atualizar_legado_com_id_repetido_nao_apaga_irmaos(diario):
+    """Diário gravado por versão antiga (ids repetidos): só o ALVO muda."""
+    import json
+    from utils.journal import atualizar
+
+    ops_legados = [
+        {"id": "20260101-120000", "operacao": "rename",
+         "quando": "2026-01-01T12:00:00", "desfeito": False,
+         "entradas": [{"de": "/a", "para": "/b"}],
+         "criados": [], "backup": []},
+        {"id": "20260101-120000", "operacao": "organize",   # MESMO id
+         "quando": "2026-01-01T12:00:00", "desfeito": False,
+         "entradas": [{"de": "/c", "para": "/d"}],
+         "criados": [], "backup": []},
+    ]
+    alvo = _pasta_diario()
+    alvo.mkdir(parents=True, exist_ok=True)
+    (alvo / "journal.json").write_text(
+        json.dumps(ops_legados), encoding="utf-8")
+
+    atualizar("20260101-120000", entradas=[], criados=[], backup=[])
+
+    depois = _ler_diario()
+    assert depois[0]["desfeito"] is False, "irmao foi marcado sem desfazer"
+    assert depois[0]["entradas"] == [{"de": "/a", "para": "/b"}]
+    assert depois[1]["desfeito"] is True
+    assert depois[1]["entradas"] == []

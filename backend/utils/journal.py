@@ -28,7 +28,6 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional
-
 log = logging.getLogger(__name__)
 
 ARQUIVO = "journal.json"
@@ -127,11 +126,16 @@ def registrar(operacao: str, entradas: List[Dict], criados: Optional[List[str]] 
 
 
 def novo_id() -> str:
-    """Id de operação seguro para nome de pasta no Windows.
+    """Id de operação ÚNICO e seguro para nome de pasta no Windows.
 
-    '%Y%m%d-%H%M%S' não tem ':' (ilegal em nome de arquivo no Windows).
+    '%Y%m%d-%H%M%S' não tem ':' (ilegal em nome de arquivo no Windows),
+    MAS tem granularidade de1 SEGUNDO: duas operações no mesmo segundo
+    recebiam o mesmo id, e `atualizar()` (que casa por id) marcava TODAS
+    como desfeitas — sem ter desfeito nada em disco para as irmãs.
+    Os microssegundos resolvem a colisão (inclusive entre processos).
     """
-    return datetime.now().strftime("%Y%m%d-%H%M%S")
+    agora = datetime.now()
+    return f"{agora.strftime('%Y%m%d-%H%M%S')}-{agora.microsecond:06d}"
 
 
 def _seguro(op_id: str) -> str:
@@ -183,19 +187,26 @@ def ultima_pendente() -> Optional[Dict]:
 
 
 def atualizar(op_id: str, entradas=None, criados=None, backup=None) -> None:
-    """Guarda o estado parcial após um desfazer pela metade."""
+    """Guarda o estado parcial após um desfazer pela metade.
+
+    Casa apenas com a ÚLTIMA ocorrência do id: diários gravados por
+    versões antigas podem ter ids repetidos (granularidade de1s) e
+    atualizar todos eles apagaria as listas de operações que NÃO foram
+    desfeitas — abandonando o desfazer delas em silêncio.
+    """
     ops = _ler()
-    for op in ops:
-        if op.get("id") != op_id:
-            continue
-        if entradas is not None:
-            op["entradas"] = entradas
-        if criados is not None:
-            op["criados"] = criados
-        if backup is not None:
-            op["backup"] = backup
-        if not op.get("entradas") and not op.get("criados") and not op.get("backup"):
-            op["desfeito"] = True
+    alvo = next((o for o in reversed(ops) if o.get("id") == op_id), None)
+    if alvo is None:
+        return
+    if entradas is not None:
+        alvo["entradas"] = entradas
+    if criados is not None:
+        alvo["criados"] = criados
+    if backup is not None:
+        alvo["backup"] = backup
+    if not alvo.get("entradas") and not alvo.get("criados") \
+            and not alvo.get("backup"):
+        alvo["desfeito"] = True
     _gravar(ops)
 
 
