@@ -46,12 +46,72 @@ def test_nada_a_desfazer(diario):
     assert "desfazer" in r["erros"][0].lower()
 
 
-def test_diario_corrompido_nao_crasha(diario):
+def test_diario_corrompido_e_preservado(diario):
+    """JSON truncado: não explode, preserva a cópia ruim e segue.
+
+    O risco real era silencioso: `_ler()` devolvia [] e o próximo
+    `_gravar()` SOBRESCREVERIA o arquivo, perdendo o desfazer de todas
+    as pendências sem ninguém perceber.
+    """
     d = _pasta_diario()
     d.mkdir(parents=True, exist_ok=True)
-    (d / "journal.json").write_text("{isso nao e json", encoding="utf-8")
+    (d / "journal.json").write_text('[{"id": "x", "operacao"',
+                                    encoding="utf-8")
+
     assert ultima_pendente() is None          # leitura falha -> vazio
     assert desfazer()["ok"] is False          # e nada explode
+
+    # a copia ruim foi MOVIDA para o lado (o proximo gravar ia apagar)
+    ruins = list(d.glob("journal.corrupt-*.json"))
+    assert ruins, "diario corrompido nao foi preservado"
+    assert not (d / "journal.json").exists()
+
+    # e dá para recomeçar do zero
+    assert registrar("rename", [{"de": "/a", "para": "/b"}])
+    assert _ler_diario()[0]["operacao"] == "rename"
+
+
+def test_gravacao_atomica_nao_deixa_debris(diario):
+    """Grava em .tmp e troca com os.replace() — nada de arquivo pela metade."""
+    registrar("rename", [{"de": "/a", "para": "/b"}])
+    d = _pasta_diario()
+    assert (d / "journal.json").exists(), "diario nao gravado"
+    assert not (d / "journal.json.tmp").exists(), ".tmp deixado para tras"
+    assert _ler_diario()[0]["operacao"] == "rename"
+
+
+def test_desfazer_pula_operacao_morta_e_acha_a_anterior(diario, tmp_path):
+    """Operação sem alvos não pode bloquear o desfazer real do usuário.
+
+    Resíduo de teste apontando para arquivo inexistente fazia o usuário
+    receber "não encontrado" em vez de desfazer a operação dele.
+    """
+    from services.file_manager import rename_files_in_batch
+
+    #1a operação: VIVA (os arquivos existem e serão renomeados)
+    vivos = []
+    for nome in ("a.txt", "b.txt"):
+        p = tmp_path / nome
+        p.write_text("x", encoding="utf-8")
+        vivos.append(str(p))
+    assert rename_files_in_batch(vivos, prefix="novo_",
+                                 use_original_name=True) == 2
+    assert (tmp_path / "novo_a.txt").exists()
+
+    #2a operacao registrada DEPOIS (fica na frente), com alvos que nao existem
+    registrar("organize", [{"de": str(tmp_path / "morto.txt"),
+                            "para": str(tmp_path / "nao-existe.txt")}])
+
+    r = desfazer()
+    assert r["ok"] is True, r
+    assert r["operacao"] == "rename", "desfez a morta em vez da viva"
+    # a viva foi desfeita de verdade
+    assert (tmp_path / "a.txt").exists()
+    assert (tmp_path / "b.txt").exists()
+    assert not (tmp_path / "novo_a.txt").exists()
+    # e a morta saiu da fila (senao voltaria a bloquear)
+    morta = [o for o in _ler_diario() if o["operacao"] == "organize"]
+    assert morta and morta[0]["desfeito"] is True
 
 
 def test_guardar_backup_copia(diario, tmp_path):

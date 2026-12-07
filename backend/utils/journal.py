@@ -58,6 +58,18 @@ def _caminho() -> Path:
     return _dir() / ARQUIVO
 
 
+def _preservar_corrompido(p: Path) -> None:
+    """Move um diário ilegível para o lado, sem apagar a evidência."""
+    try:
+        destino = p.with_name(
+            f"{p.stem}.corrupt-"
+            f"{datetime.now().strftime('%Y%m%d-%H%M%S')}{p.suffix}")
+        os.replace(p, destino)
+        log.error("journal: copia ruim movida para %s", destino)
+    except OSError as exc:
+        log.error("journal: nao consegui preservar o diario (%s)", exc)
+
+
 def _ler() -> list:
     p = _caminho()
     if not p.exists():
@@ -65,17 +77,33 @@ def _ler() -> list:
     try:
         dados = json.loads(p.read_text(encoding="utf-8"))
         return dados if isinstance(dados, list) else []
-    except (OSError, ValueError):
+    except (OSError, ValueError) as e:
+        # NÃO silenciar: diário ilegível = perder o desfazer de todas as
+        # pendências. Preserva o arquivo (o próximo _gravar() iria
+        # sobrescrevê-lo) e segue com a lista vazia.
+        log.error("journal: ilegivel (%s) — preservando", e)
+        _preservar_corrompido(p)
         return []
 
 
 def _gravar(ops: list) -> None:
+    """Grava ATOMICAMENTE: escreve em `.tmp` e troca com `os.replace()`.
+
+    Um `write_text()` direto interrompido no meio (crash, queda de
+    energia) deixa o JSON pela metade — e `_ler()` trataria aquilo como
+    "diário vazio", perdendo TODO o histórico de desfazer em silêncio.
+    `os.replace()` é atômico no Windows (MoveFileEx) e no POSIX.
+    """
+    alvo = _caminho()
+    tmp = alvo.with_name(alvo.name + ".tmp")
     try:
-        _caminho().write_text(
+        tmp.write_text(
             json.dumps(ops[-MAX_OPS:], ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
+        os.replace(tmp, alvo)
     except OSError as e:
+        # o arquivo original continua intacto (o replace não rodou)
         log.warning("journal: nao gravou (%s)", e)
         return
     _podar_backups({o.get("id") for o in ops[-MAX_OPS:]})
@@ -210,18 +238,54 @@ def atualizar(op_id: str, entradas=None, criados=None, backup=None) -> None:
     _gravar(ops)
 
 
+def _irrecuperavel(op: Dict) -> bool:
+    """Nada mais pode ser restaurado desta operação: os alvos sumiram.
+
+    Uma operação morta na frente da fila faria o usuário receber
+    "não encontrado" em vez de desfazer a operação DELE (foi assim que
+    um resíduo de teste bloqueou o desfazer real na validação).
+    """
+    for e in op.get("entradas") or []:
+        if Path(e["para"]).exists():
+            return False
+    for c in op.get("criados") or []:
+        if Path(c).exists():
+            return False
+    for b in op.get("backup") or []:
+        if Path(b["origem"]).exists():
+            return False
+    return True
+
+
 def desfazer() -> Dict:
     """Desfaz a última operação pendente.
 
     Devolve {"ok", "restaurados", "total", "erros", "operacao"}.
+
+    Operações cujos alvos sumiram (apagados à mão, resíduo de teste)
+    são marcadas como resolvidas e a fila segue para a ANTERIOR — sem
+    isso elas bloqueariam o desfazer real do usuário.
+    """
+    for _ in range(MAX_OPS):
+        op = ultima_pendente()
+        if not op:
+            break
+        if _irrecuperavel(op):
+            log.info("journal: op %s (%s) sem alvos — descartada",
+                     op.get("id"), op.get("operacao"))
+            atualizar(op["id"], entradas=[], criados=[], backup=[])
+            continue
+        return _desfazer_op(op)
+    return {"ok": False, "restaurados": 0, "total": 0,
+            "erros": ["Nenhuma operação para desfazer."], "operacao": None}
+
+
+def _desfazer_op(op: Dict) -> Dict:
+    """Aplica o desfazer de UMA operação.
+
     Um desfazer PARCIAL atualiza o diário com o que restou, permitindo
     nova tentativa — nunca marca como desfeito se algo ficou pendente.
     """
-    op = ultima_pendente()
-    if not op:
-        return {"ok": False, "restaurados": 0, "total": 0,
-                "erros": ["Nenhuma operação para desfazer."], "operacao": None}
-
     restaurados = 0
     erros: List[str] = []
     total = (len(op.get("entradas") or [])

@@ -13,6 +13,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Semanal (segunda,06:00 UTC): detecta bit-rot e quebra de dependência
+  # mesmo quando ninguém commita — sem isto, uma CVE nova só apareceria
+  # quando alguém pushasse.
+  schedule:
+    - cron: '0 6 * * 1'
 
 # Um run por ref: push seguido cancela o anterior — evita fila com um
 # gate de ~2,5 min (mais instalacao) e gasta menos minutos de Actions.
@@ -44,6 +49,13 @@ jobs:
 
       - name: Dependencias Node (lockfile)
         run: npm ci
+
+      # Só RUNTIME (omit=dev) e só high+: a árvore de dev do
+      # electron-builder tem advisories conhecidos (tar/glob/minimatch)
+      # e forçar a correção quebraria a cadeia de build por um advisory
+      # que roda só na máquina de quem empacota. Runtime está em0.
+      - name: Dependencias de runtime sem vulnerabilidade
+        run: npm audit --omit=dev --audit-level=high
 
       # shell: cmd para o `".[dev]"` nao passar por nenhuma interpretacao
       # de aspas do PowerShell. O gate acha o python em venv/ por conta

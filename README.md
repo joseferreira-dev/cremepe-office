@@ -252,6 +252,14 @@ Ele derivava de um caminho absoluto hardcoded — hoje usa
   `npm run build:tesseract` com cache de `vendor/.cache` **e** de
   `vendor/tesseract` — com a árvore completa o script nem roda
   (`jaPronto()`).
+- **`npm audit --omit=dev --audit-level=high`**: só dependências de
+  **runtime** (estão em 0). A árvore de *dev* do `electron-builder` tem
+  advisories conhecidos (`tar`, `glob`, `minimatch`) e forçar a correção
+  quebraria a cadeia de build por algo que roda só na máquina de quem
+  empacota.
+- **`schedule` (segunda, 06:00 UTC)**: roda semanalmente mesmo sem
+  push — é o que detecta bit-rot e CVE nova sem depender de alguém
+  commitar.
 - Em falha, os screenshots do smoke e os logs viram **artefato**, para
   debugar sem ter que reproduzir localmente.
 - `concurrency` cancela runs anteriores da mesma ref (evita fila).
