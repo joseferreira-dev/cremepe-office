@@ -197,11 +197,15 @@ cada render por um `MutationObserver`).
 > anunciada — toast na Home, log no Mesclar. O smoke exige que a ordem
 > troque **e** que o foco acompanhe o item.
 
-> **Contraste**: `npm run contrast` (`scripts/contrast.py`) calcula a
-> razão WCAG de cada cor do tema contra os fundos reais, convertendo o
-> `oklch` do Tailwind v4. Todo texto informativo usa `zinc-500` ou mais
-> escuro — `zinc-400` dá apenas **2,63:1**, abaixo do mínimo AA de
-> 4,5:1 (`zinc-500` = 4,83:1; `zinc-600` = 7,73:1).
+> **Contraste**: `npm run contrast` (`scripts/contrast.py`) é **etapa do
+> gate** e calcula a razão WCAG lendo o `oklch` do CSS gerado **e as
+> bordas reais do `input.css`**. Texto informativo usa `zinc-500` ou mais
+> escuro — `zinc-400` dá só **2,63:1**, abaixo do AA de 4,5:1
+> (`zinc-500` = 4,83:1; `zinc-600` = 7,73:1). Não-texto (bordas e
+> controles, WCAG 1.4.11, mínimo **3:1**) usa o token `--color-line`
+> (**3,43:1**) — o mais claro que passa, para não endurecer o visual
+> luminoso: `zinc-300` dava 1,48:1 e `zinc-400` ainda reprovava com
+> 2,63:1. O token está no `@theme` de `input.css`.
 
 ### Gate único — rode antes de commitar
 
@@ -209,7 +213,7 @@ cada render por um `MutationObserver`).
 npm run gate
 ```
 
-Roda as **9 etapas em ordem, parando no primeiro erro** (~2 min):
+Roda as **10 etapas em ordem, parando no primeiro erro** (~2 min):
 
 | # | Etapa | O que faz |
 |---|---|---|
@@ -219,9 +223,10 @@ Roda as **9 etapas em ordem, parando no primeiro erro** (~2 min):
 | 4 | `build:ts` | esbuild → `frontend/dist/` |
 | 5 | `build:css` | tailwind → `frontend/css/tailwind.css` |
 | 6 | `check:classes` | toda classe de template existe no CSS |
-| 7 | `smoke (UI)` | Electron real via CDP (`scripts/smoke_nav.js`) |
-| 8 | `pytest` | suíte do backend |
-| 9 | `audit funcional` | `scripts/audit_functional.py` — reporta o **49/49** |
+| 7 | `contrast` | contraste WCAG de bordas/controles (`scripts/contrast.py`) |
+| 8 | `smoke (UI)` | Electron real via CDP (`scripts/smoke_nav.js`) |
+| 9 | `pytest` | suíte do backend |
+| 10 | `audit funcional` | `scripts/audit_functional.py` — reporta o **49/49** |
 
 O `scripts/audit_functional.py` exercita **todas** as funcionalidades da
 API com dados reais (fixtures próprias + validação do efeito no disco).

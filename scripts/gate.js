@@ -11,9 +11,10 @@
 //   4 build:ts       esbuild (4 alvos)
 //   5 build:css      tailwind (input.css -> tailwind.css)
 //   6 check:classes  classes dos templates existem no CSS gerado
-//   7 smoke          UI real em Electron (CDP)
-//   8 pytest         suite do backend
-//   9 audit          auditoria funcional49/49 (scripts/audit_functional.py)
+//   7 contrast       contraste WCAG das bordas/controles (scripts/contrast.py)
+//   8 smoke          UI real em Electron (CDP)
+//   9 pytest         suite do backend
+//   10 audit         auditoria funcional49/49 (scripts/audit_functional.py)
 const { spawnSync } = require('child_process');
 const { existsSync } = require('fs');
 const path = require('path');
@@ -36,6 +37,7 @@ const ETAPAS = [
     ['build:ts', 'npm', ['run', 'build:ts']],
     ['build:css', 'npm', ['run', 'build:css']],
     ['check:classes', python, ['scripts/check_frontend_classes.py']],
+    ['contrast', python, ['scripts/contrast.py']],
     ['smoke (UI)', 'npm', ['run', 'smoke']],
     ['pytest (backend)', python, ['-m', 'pytest', '-q']],
     ['audit funcional', python, ['scripts/audit_functional.py']],
