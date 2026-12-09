@@ -792,6 +792,24 @@ function cleanup() {
                 }
                 await shot('undo-bar.png');
 
+                // Prévia: o usuário vê QUAIS arquivos mudam ANTES de
+                // clicar — sem ela o desfazer dá medo (não se sabe o que
+                // ele vai tocar). <details> nativo, preenchido por
+                // POST /files/undo-preview.
+                const previaOk = await waitFor(
+                    "document.getElementById('undo-detalhes')?.style.display === ''", 5000);
+                const itensPrev = await evaluate(
+                    "document.querySelectorAll('#undo-lista li').length");
+                const textoPrev = await evaluate(
+                    "document.getElementById('undo-lista')?.textContent || ''");
+                if (!previaOk || itensPrev !== 2) {
+                    exceptions.push(`undo: previa (visivel=${previaOk}, itens=${itensPrev}, esperado2)`);
+                } else if (!textoPrev.includes('relatorio.txt')) {
+                    exceptions.push(`undo: previa sem os arquivos reais ("${textoPrev}")`);
+                } else {
+                    console.log(`undo: previa lista ${itensPrev} arquivos OK ("${textoPrev.replace(/\s+/g, ' ').slice(0, 60)}…")`);
+                }
+
                 // Clique em Desfazer: POST /undo-last e restauracao real
                 await evaluate("document.getElementById('undo-go').click()");
                 const desfeito = await waitFor(

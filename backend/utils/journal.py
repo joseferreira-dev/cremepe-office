@@ -257,6 +257,38 @@ def _irrecuperavel(op: Dict) -> bool:
     return True
 
 
+def previsao() -> Dict:
+    """O que a próxima operação pendente iria desfazer, SEM executar nada.
+
+    Alimenta a prévia da barra de desfazer: o usuário vê QUAIS arquivos
+    mudam antes de clicar — desfazer às vezes dá medo justamente porque
+    não se sabe o que ele vai tocar.
+
+    Só leitura (nenhum efeito colateral): mortas são puladas aqui, igual
+    ao `desfazer()`, senão a prévia mostraria uma operação que ele vai
+    descartar.
+    """
+    for op in reversed(_ler()):
+        if op.get("desfeito"):
+            continue
+        if not (op.get("entradas") or op.get("criados") or op.get("backup")):
+            continue
+        if _irrecuperavel(op):
+            continue
+        itens: List[Dict] = []
+        for e in op.get("entradas") or []:
+            itens.append({"tipo": "renomear",
+                          "de": e.get("de", ""), "para": e.get("para", "")})
+        for c in op.get("criados") or []:
+            itens.append({"tipo": "remover", "caminho": c})
+        for b in op.get("backup") or []:
+            itens.append({"tipo": "restaurar",
+                          "caminho": b.get("destino", "")})
+        return {"operacao": op.get("operacao"), "total": len(itens),
+                "itens": itens}
+    return {"operacao": None, "total": 0, "itens": []}
+
+
 def desfazer() -> Dict:
     """Desfaz a última operação pendente.
 

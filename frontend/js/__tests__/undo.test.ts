@@ -12,16 +12,27 @@ const UNDO_OK = {
     success: true, ok: true, restaurados: 2, total: 2,
     erros: [], operacao: 'rename',
 };
+const PREVIA_OK = {
+    success: true, operacao: 'rename', total: 2,
+    itens: [
+        { tipo: 'renomear', de: '/docs/relatorio.txt', para: '/docs/final_relatorio.txt' },
+        { tipo: 'renomear', de: '/docs/contrato.txt', para: '/docs/final_contrato.txt' },
+    ],
+};
 
 /** fetch falso que responde por trecho de URL. */
 function mockFetch(respostas: Record<string, unknown>) {
+    // a prévia é chamada em TODA operação — entra por padrão
+    const todos: Record<string, unknown> = {
+        '/files/undo-preview': PREVIA_OK, ...respostas,
+    };
     const fn = vi.fn(async (url: unknown) => {
         const alvo = String(url);
-        const chave = Object.keys(respostas).find((k) => alvo.includes(k));
+        const chave = Object.keys(todos).find((k) => alvo.includes(k));
         if (!chave) throw new Error(`url inesperada no teste: ${alvo}`);
         return {
             ok: true,
-            json: async () => respostas[chave],
+            json: async () => todos[chave],
         } as Response;
     });
     vi.stubGlobal('fetch', fn);
@@ -33,6 +44,10 @@ function montarBarra(): void {
         <div id="undo-bar" style="display:none;">
             <div id="undo-label"></div>
             <div id="undo-hint"></div>
+            <details id="undo-detalhes" style="display:none;">
+                <summary>O que será desfeito</summary>
+                <ul id="undo-lista"></ul>
+            </details>
             <button id="undo-go"></button>
             <button id="undo-close"></button>
         </div>`;
@@ -101,6 +116,30 @@ describe('undo (barra de desfazer)', () => {
         expect(document.getElementById('undo-go')!.style.display).not.toBe('none');
         expect(document.getElementById('undo-hint')!.textContent)
             .toContain('não encontrado');
+    });
+
+    it('mostra a prévia: QUAIS arquivos serão desfeitos', async () => {
+        mockFetch({ '/files/rename': RENAME_OK });
+        await API.file.rename({ file_paths: ['a.txt'] });
+
+        const det = document.getElementById('undo-detalhes')!;
+        const lista = document.getElementById('undo-lista')!;
+        await vi.waitFor(() => expect(det.style.display).toBe(''));
+        expect(lista.children.length).toBe(2);
+        expect(lista.textContent).toContain('relatorio.txt → final_relatorio.txt');
+        expect(lista.textContent).toContain('contrato.txt');
+    });
+
+    it('sem prévia disponível a barra continua funcionando', async () => {
+        // o endpoint falha -> a prévia some, mas a barra NÃO pode sumir
+        mockFetch({
+            '/files/undo-preview': { success: false, error: 'x' },
+            '/files/rename': RENAME_OK,
+        });
+        await API.file.rename({ file_paths: ['a.txt'] });
+
+        expect(barraVisivel()).toBe(true);
+        expect(document.getElementById('undo-detalhes')!.style.display).toBe('none');
     });
 
     it('o botão Fechar esconde a barra', async () => {

@@ -245,6 +245,18 @@ def sync_directories(data):
     )
     return jsonify({"success": True, **result}), 200
 
+@file_bp.route('/undo-preview', methods=['POST'])
+def undo_preview():
+    """O que /undo-last iria desfazer, sem executar nada.
+
+    Alimenta a prévia da barra de desfazer. Sem parâmetros (o diário
+    decide, como no /undo-last) e sempre 200 — "nada a desfazer" não é
+    erro de rede, é o estado normal.
+    """
+    result = controller.undo_preview()
+    return jsonify({"success": True, **result}), 200
+
+
 @file_bp.route('/undo-last', methods=['POST'])
 def undo_last():
     """Desfaz a última operação destrutiva (rename/move/sync).

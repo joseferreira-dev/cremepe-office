@@ -223,8 +223,8 @@ function resumoDaOperacao(data) {
   const d = data;
   const caminho = d?.output_path;
   if (typeof caminho === "string" && caminho) {
-    const base = caminho.split(/[\\/]/).pop();
-    return base ? `Gerou ${base}` : "Arquivo gerado";
+    const base2 = caminho.split(/[\\/]/).pop();
+    return base2 ? `Gerou ${base2}` : "Arquivo gerado";
   }
   return "Conclu\xEDdo";
 }
@@ -3660,8 +3660,8 @@ var PDFAddPageNumbersFeature = class extends Feature {
     const input = document.getElementById("pn-input").value.trim();
     const output = document.getElementById("pn-output");
     if (input && !output.value) {
-      const base = input.replace(/\.[^.]+$/, "");
-      output.value = `${base}_numerado.pdf`;
+      const base2 = input.replace(/\.[^.]+$/, "");
+      output.value = `${base2}_numerado.pdf`;
     }
   }
   schedulePreviewUpdate() {
@@ -3921,8 +3921,8 @@ var PDFCompressFeature = class extends Feature {
     const input = document.getElementById("compress-input").value.trim();
     const output = document.getElementById("compress-output");
     if (input && !output.value) {
-      const base = input.replace(/\.[^.]+$/, "");
-      output.value = `${base}_comprimido.pdf`;
+      const base2 = input.replace(/\.[^.]+$/, "");
+      output.value = `${base2}_comprimido.pdf`;
     }
   }
   async compressPDF() {
@@ -4479,9 +4479,9 @@ var PDFConvertToWordFeature = class extends Feature {
     if (input) {
       const output = document.getElementById("convert-output-file");
       if (!output.value) {
-        const base = input.replace(/\.[^.]+$/, "");
+        const base2 = input.replace(/\.[^.]+$/, "");
         const ext = this.direction === "pdf_to_word" ? "docx" : "pdf";
-        output.value = `${base}.${ext}`;
+        output.value = `${base2}.${ext}`;
       }
     }
   }
@@ -5313,8 +5313,8 @@ var PDFOcrFeature = class extends Feature {
     const input = document.getElementById("ocr-input").value.trim();
     const output = document.getElementById("ocr-output");
     if (input && !output.value) {
-      const base = input.replace(/\.[^.]+$/, "");
-      output.value = `${base}_pesquisavel.pdf`;
+      const base2 = input.replace(/\.[^.]+$/, "");
+      output.value = `${base2}_pesquisavel.pdf`;
     }
   }
   /** Lê as opções comuns (idioma/dpi/páginas) dos campos da tela. */
@@ -5562,8 +5562,8 @@ var PDFProtectFeature = class extends Feature {
     const input = document.getElementById(inputId).value.trim();
     const output = document.getElementById(outputId);
     if (input && !output.value) {
-      const base = input.replace(/\.[^.]+$/, "");
-      output.value = `${base}${suffix}.pdf`;
+      const base2 = input.replace(/\.[^.]+$/, "");
+      output.value = `${base2}${suffix}.pdf`;
     }
   }
   async protectPassword() {
@@ -5722,14 +5722,14 @@ var PDFRemovePagesFeature = class extends Feature {
   suggestOutputs() {
     const input = document.getElementById("remove-pages-input").value;
     if (input) {
-      const base = input.replace(/\.[^.]+$/, "");
+      const base2 = input.replace(/\.[^.]+$/, "");
       const output = document.getElementById("remove-pages-output");
       if (!output.value) {
-        output.value = `${base}_sem_paginas.pdf`;
+        output.value = `${base2}_sem_paginas.pdf`;
       }
       const removed = document.getElementById("remove-pages-removed-output");
       if (!removed.value) {
-        removed.value = `${base}_paginas_removidas.pdf`;
+        removed.value = `${base2}_paginas_removidas.pdf`;
       }
     }
   }
@@ -5847,10 +5847,10 @@ var PDFReorderFeature = class extends Feature {
   suggestOutput() {
     const input = document.getElementById("reorder-input").value;
     if (input) {
-      const base = input.replace(/\.[^.]+$/, "");
+      const base2 = input.replace(/\.[^.]+$/, "");
       const output = document.getElementById("reorder-output");
       if (!output.value) {
-        output.value = `${base}_reordenado.pdf`;
+        output.value = `${base2}_reordenado.pdf`;
       }
     }
   }
@@ -6953,8 +6953,8 @@ var FilePathFeature = class extends Feature {
     const input = document.getElementById("fp-input").value.trim();
     const output = document.getElementById("fp-output");
     if (input && !output.value) {
-      const base = input.replace(/\.[^.]+$/, "");
-      output.value = `${base}_path.docx`;
+      const base2 = input.replace(/\.[^.]+$/, "");
+      output.value = `${base2}_path.docx`;
     }
   }
   async applyFilePath() {
@@ -7295,8 +7295,8 @@ var WatermarkFeature = class extends Feature {
     const input = document.getElementById("wm-input").value.trim();
     const output = document.getElementById("wm-output");
     if (input && !output.value) {
-      const base = input.replace(/\.[^.]+$/, "");
-      output.value = `${base}_watermarked.docx`;
+      const base2 = input.replace(/\.[^.]+$/, "");
+      output.value = `${base2}_watermarked.docx`;
     }
   }
   schedulePreviewUpdate() {
@@ -7906,6 +7906,46 @@ function texto(seletor, valor) {
   const el = $(seletor);
   if (el) el.textContent = valor;
 }
+function base(caminho) {
+  const partes = String(caminho || "").split(/[\\/]/);
+  return partes[partes.length - 1] || String(caminho || "");
+}
+function descrever(it) {
+  if (it.tipo === "renomear") {
+    return `${base(it.de || "")} \u2192 ${base(it.para || "")}`;
+  }
+  if (it.tipo === "remover") return `${base(it.caminho || "")} \u2014 ser\xE1 removido`;
+  return `${base(it.caminho || "")} \u2014 ser\xE1 restaurado`;
+}
+async function carregarPrevia() {
+  const detalhes = $("undo-detalhes");
+  const lista = $("undo-lista");
+  if (!detalhes || !lista) return;
+  detalhes.style.display = "none";
+  try {
+    const resposta = await fetch(`${API_BASE}/files/undo-preview`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" }
+    });
+    const d = await resposta.json();
+    if (!resposta.ok || d.success !== true) return;
+    const itens = Array.isArray(d.itens) ? d.itens : [];
+    if (!itens.length) return;
+    lista.innerHTML = "";
+    for (const it of itens.slice(0, 50)) {
+      const li = document.createElement("li");
+      li.textContent = descrever(it);
+      lista.appendChild(li);
+    }
+    if (itens.length > 50) {
+      const li = document.createElement("li");
+      li.textContent = `\u2026 e mais ${itens.length - 50}`;
+      lista.appendChild(li);
+    }
+    detalhes.style.display = "";
+  } catch {
+  }
+}
 function mostrar(rotulo, n) {
   const bar = $("undo-bar");
   if (!bar) return;
@@ -7917,6 +7957,7 @@ function mostrar(rotulo, n) {
     btn.style.display = "";
   }
   bar.style.display = "block";
+  void carregarPrevia();
 }
 function aoConcluir(endpoint, data) {
   const spec = DESTRUTIVAS[endpoint];
@@ -7946,6 +7987,8 @@ async function desfazer() {
       texto("undo-label", `Desfeito: ${feitos} de ${total} restaurados.`);
       texto("undo-hint", erros.length ? erros.slice(0, 3).join(" \xB7 ") : "");
       if (btn) btn.style.display = "none";
+      const det = $("undo-detalhes");
+      if (det) det.style.display = "none";
       void Atividades.registrar(`Desfez (${feitos}/${total})`, true);
     } else {
       texto("undo-label", `Desfazer parcial: ${feitos} de ${total} restaurados.`);

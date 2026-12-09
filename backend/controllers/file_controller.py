@@ -557,6 +557,11 @@ class FileController:
         from utils.journal import desfazer
         return desfazer()
 
+    def undo_preview(self):
+        """O que o undo_last IRIA desfazer — sem executar nada."""
+        from utils.journal import previsao
+        return previsao()
+
     def archive_compress(
         self,
         source_paths: List[str],

@@ -52,6 +52,65 @@ function texto(seletor: string, valor: string): void {
     if (el) el.textContent = valor;
 }
 
+/** Último segmento do caminho (Windows e POSIX). */
+function base(caminho: string): string {
+    const partes = String(caminho || '').split(/[\\/]/);
+    return partes[partes.length - 1] || String(caminho || '');
+}
+
+type ItemPrev = {
+    tipo: string;
+    de?: string;
+    para?: string;
+    caminho?: string;
+};
+
+function descrever(it: ItemPrev): string {
+    if (it.tipo === 'renomear') {
+        return `${base(it.de || '')} → ${base(it.para || '')}`;
+    }
+    if (it.tipo === 'remover') return `${base(it.caminho || '')} — será removido`;
+    return `${base(it.caminho || '')} — será restaurado`;
+}
+
+/**
+ * Preenche a prévia do que será desfeito (GET barato do diário).
+ *
+ * É OPCIONAL: qualquer falha aqui só esconde a prévia — nunca pode
+ * impedir a barra de aparecer nem o desfazer de funcionar.
+ */
+async function carregarPrevia(): Promise<void> {
+    const detalhes = $('undo-detalhes');
+    const lista = $('undo-lista');
+    if (!detalhes || !lista) return;
+    detalhes.style.display = 'none';
+    try {
+        const resposta = await fetch(`${API_BASE}/files/undo-preview`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+        });
+        const d = await resposta.json();
+        if (!resposta.ok || d.success !== true) return;
+        const itens: ItemPrev[] = Array.isArray(d.itens) ? d.itens : [];
+        if (!itens.length) return;
+
+        lista.innerHTML = '';
+        for (const it of itens.slice(0, 50)) {
+            const li = document.createElement('li');
+            li.textContent = descrever(it);
+            lista.appendChild(li);
+        }
+        if (itens.length > 50) {
+            const li = document.createElement('li');
+            li.textContent = `… e mais ${itens.length - 50}`;
+            lista.appendChild(li);
+        }
+        detalhes.style.display = '';
+    } catch {
+        // prévia é cortesia: falha nela não derruba a barra
+    }
+}
+
 function mostrar(rotulo: string, n: number): void {
     const bar = $('undo-bar');
     if (!bar) return;
@@ -63,6 +122,7 @@ function mostrar(rotulo: string, n: number): void {
         btn.style.display = '';
     }
     bar.style.display = 'block';
+    void carregarPrevia();
 }
 
 /** Pós-operação: se foi uma das destrutivas e mexeu em algo, oferece desfazer. */
@@ -97,6 +157,8 @@ async function desfazer(): Promise<void> {
             texto('undo-label', `Desfeito: ${feitos} de ${total} restaurados.`);
             texto('undo-hint', erros.length ? erros.slice(0, 3).join(' · ') : '');
             if (btn) btn.style.display = 'none';  // nada mais a desfazer
+            const det = $('undo-detalhes');
+            if (det) det.style.display = 'none';  // prévia de uma operação já desfeita
             void Atividades.registrar(`Desfez (${feitos}/${total})`, true);
         } else {
             // Desfazer parcial: o diário guarda o que restou, então a

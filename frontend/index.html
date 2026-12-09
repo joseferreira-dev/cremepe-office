@@ -113,6 +113,15 @@
                                 <div class="text-xs font-semibold tracking-wider text-zinc-500 uppercase">Desfazer</div>
                                 <div id="undo-label" class="text-sm text-zinc-800"></div>
                                 <div id="undo-hint" class="text-xs text-zinc-500"></div>
+                                <!-- Prévia: o usuário vê QUAIS arquivos mudam ANTES
+                                     de clicar — desfazer dá medo justamente quando
+                                     não se sabe o que ele vai tocar. <details> é
+                                     nativo: abre com teclado, sem JS. -->
+                                <details id="undo-detalhes" class="mt-1" style="display:none;">
+                                    <summary class="cursor-pointer text-xs text-zinc-500">O que será desfeito</summary>
+                                    <ul id="undo-lista"
+                                        class="mt-1 max-h-32 list-disc ps-4 overflow-y-auto break-all text-xs text-zinc-600"></ul>
+                                </details>
                             </div>
                             <div class="flex shrink-0 gap-2">
                                 <button class="btn btn-outline-secondary btn-sm" id="undo-go">
