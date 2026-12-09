@@ -6436,6 +6436,13 @@ var PDFValidateFeature = class extends Feature {
         this.setProgress(100);
         return;
       }
+      (rep.repaired || []).slice(0, 8).forEach((c) => {
+        this.log(`  corrigido (${c.category}) ${c.ref}: ${c.detail}`);
+      });
+      const emBranco = (rep.repaired || []).filter((c) => String(c.detail || "").includes("branco"));
+      if (emBranco.length) {
+        this.log(`ATENCAO: ${emBranco.length} p\xE1gina(s) ficaram em branco \u2014 o conte\xFAdo n\xE3o estava no arquivo, n\xE3o h\xE1 o que recuperar. Reobtenha o original na origem.`);
+      }
       this.log(`Arquivo corrigido salvo em: ${outputPath}`);
       document.getElementById("validate-input").value = outputPath;
       this.repairSource = outputPath;

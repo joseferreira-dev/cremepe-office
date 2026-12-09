@@ -3258,14 +3258,23 @@ def repair_pdf(input_path: str, output_path: str) -> dict:
                                                   progress_span=(10, 25))
             if stream_fails:
                 issues_before['fluxos'] = len(stream_fails)
-            for i, _err in stream_fails:
+            for i, err in stream_fails:
                 pdf.pages[i - 1].obj['/Contents'] = pikepdf.Stream(
                     pdf, b'q Q\n')
-                repaired.append({
-                    'category': 'fluxos', 'ref': f'pág. {i}',
-                    'detail': 'conteúdo ilegível substituído '
-                              '(página em branco)',
-                })
+                # A CAUSA REAL (devolvida por _scan_content_streams) vai
+                # para o usuário: "3 corrigido(s)" sozinho faz pensar que
+                # as páginas voltaram — e no caso de referência trocada o
+                # conteúdo nem está no arquivo para ser recuperado.
+                if ('não stream' in err or 'aponta para' in err
+                        or 'sem /Contents' in err):
+                    detalhe = (f'referência trocada: {err} — o conteúdo '
+                               'NÃO estava no arquivo; a página fica '
+                               'em branco')
+                else:
+                    detalhe = (f'{err} — substituído por stream vazio '
+                               '(a página fica em branco)')
+                repaired.append({'category': 'fluxos', 'ref': f'pág. {i}',
+                                 'detail': detalhe})
 
             # imagens (25-50): detecta e corrige no mesmo passe
             img_fixed, img_failed = _fix_images(

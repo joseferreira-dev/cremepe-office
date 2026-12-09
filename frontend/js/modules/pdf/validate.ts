@@ -215,6 +215,19 @@ export class PDFValidateFeature extends Feature {
                 this.setProgress(100);
                 return;
             }
+            // repaired[] IMPORTA: para fluxos o "conserto" é um stream
+            // VAZIO. Sem imprimir, o log diria só "3 corrigido(s)" e o
+            // usuário acharia que as páginas voltaram.
+            (rep.repaired || []).slice(0, 8).forEach((c: any) => {
+                this.log(`  corrigido (${c.category}) ${c.ref}: ${c.detail}`);
+            });
+            const emBranco = (rep.repaired || []).filter((c: any) =>
+                String(c.detail || '').includes('branco'));
+            if (emBranco.length) {
+                this.log(`ATENCAO: ${emBranco.length} página(s) ficaram em `
+                    + 'branco — o conteúdo não estava no arquivo, não há '
+                    + 'o que recuperar. Reobtenha o original na origem.');
+            }
             this.log(`Arquivo corrigido salvo em: ${outputPath}`);
 
             // Revalida a copia corrigida mantendo o log do reparo.

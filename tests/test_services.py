@@ -695,6 +695,38 @@ def test_validate_conteudo_saudavel_nao_gera_falso_positivo(tmp_path):
     assert r['valid'] is True, r
 
 
+def test_repair_referencia_trocada_sendo_honesto_sobre_conteudo(tmp_path):
+    """Reportado: reparar dizia só "conteúdo ilegível substituído".
+
+    Para referência trocada o conteúdo NÃO estava no arquivo — o usuário
+    precisa saber disso, senão "3 corrigido(s)" faz pensar que as
+    páginas voltaram.
+    """
+    import pikepdf
+    from services.pdf_processor import repair_pdf, validate_pdf
+
+    d = pikepdf.Dictionary()
+    d[pikepdf.Name('/Type')] = pikepdf.Name('/FontDescriptor')
+    src = _pdf_com_contents(tmp_path, d, 'rep_dict.pdf')
+    out = tmp_path / 'rep_dict_corrigido.pdf'
+
+    assert validate_pdf(str(src))['valid'] is False
+
+    rep = repair_pdf(str(src), str(out))
+    assert rep['repaired_count'] == 1, rep
+
+    fluxos = [r for r in rep['repaired'] if r['category'] == 'fluxos']
+    assert fluxos, rep['repaired']
+    det = fluxos[0]['detail']
+    assert 'referência trocada' in det, det
+    assert 'NÃO estava no arquivo' in det, det
+    assert 'branco' in det, det
+
+    # o resultado é estruturalmente válido (abre em qualquer leitor)
+    r2 = validate_pdf(str(out))
+    assert r2['valid'] is True, r2
+
+
 def test_validate_pdf_vazio(tmp_path):
     from services.pdf_processor import validate_pdf
     src = tmp_path / 'vazio.pdf'
