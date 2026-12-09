@@ -55,7 +55,7 @@ export class ExtractImagesFeature extends Feature {
                  o usuario ve o output sem rolar alem do log) -->
             <div id="extract-result" style="display:none;" class="mt-4">
                 <label class="font-semibold text-zinc-600">Imagens extraídas</label>
-                <div id="extract-list" class="border rounded p-2 border-zinc-200" style="max-height:200px; overflow:auto; font-size:0.9rem;"></div>
+                <div id="extract-list" class="border rounded p-2 border-zinc-300" style="max-height:200px; overflow:auto; font-size:0.9rem;"></div>
             </div>
 
             ${this.logHTML()}

@@ -33,7 +33,7 @@ export class PDFMergeFeature extends Feature {
                             </button>
                         </div>
                     </div>
-                    <div id="pdf-merge-list" class="border rounded p-2 border-zinc-200" style="min-height:100px; max-height:400px; overflow-y:auto;">
+                    <div id="pdf-merge-list" class="border rounded p-2 border-zinc-300" style="min-height:100px; max-height:400px; overflow-y:auto;">
                         <p class="text-zinc-500 text-center my-4">Nenhum PDF adicionado. Clique em "Adicionar PDFs" para começar.</p>
                     </div>
                     <div class="mt-2 text-zinc-500 text-sm">
@@ -60,7 +60,7 @@ export class PDFMergeFeature extends Feature {
             <!-- preview da ordem (antes: alert(); inline como as outras8 previews) -->
             <div id="pdf-merge-order" style="display:none;" class="mt-4">
                 <label class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-500">Ordem dos PDFs</label>
-                <div id="pdf-merge-order-list" class="border rounded border-zinc-200 p-3 text-sm" style="max-height:250px; overflow:auto;"></div>
+                <div id="pdf-merge-order-list" class="border rounded border-zinc-300 p-3 text-sm" style="max-height:250px; overflow:auto;"></div>
             </div>
 
             ${this.progressHTML()}

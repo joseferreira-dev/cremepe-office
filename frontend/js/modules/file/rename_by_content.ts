@@ -58,7 +58,7 @@ export class RenameByContentFeature extends Feature {
 
             <div id="rename-content-preview-area" style="display:none;">
                 <label class="font-semibold text-zinc-600">Pré-visualização</label>
-                <div id="rename-content-preview-list" class="border rounded p-2 border-zinc-200" style="max-height:300px; overflow:auto; font-size:0.9rem;">
+                <div id="rename-content-preview-list" class="border rounded p-2 border-zinc-300" style="max-height:300px; overflow:auto; font-size:0.9rem;">
                     <table class="table table-sm table-striped mb-0">
                         <thead><tr><th>Original</th><th>Novo nome</th><th>Status</th></tr></thead>
                         <tbody id="rename-content-preview-tbody"></tbody>

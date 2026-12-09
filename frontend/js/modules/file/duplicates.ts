@@ -51,7 +51,7 @@ export class DuplicatesFeature extends Feature {
 
             <div id="duplicates-result" style="display:none;" class="mt-4">
                 <label class="font-semibold text-zinc-600">Resultado (<span id="duplicates-count">0</span> grupos)</label>
-                <div id="duplicates-list" class="border rounded p-2 border-zinc-200" style="max-height:300px; overflow:auto; font-size:0.9rem;"></div>
+                <div id="duplicates-list" class="border rounded p-2 border-zinc-300" style="max-height:300px; overflow:auto; font-size:0.9rem;"></div>
                 <div class="mt-2">
                     <label class="form-label">Ação para duplicatas (manter o primeiro)</label>
                     <select id="duplicates-action" class="form-select">

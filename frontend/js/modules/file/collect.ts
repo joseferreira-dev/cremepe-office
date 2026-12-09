@@ -84,7 +84,7 @@ export class CollectFeature extends Feature {
 
             <div id="preview-area" style="display:none;">
                 <label class="font-semibold text-zinc-600">Pré-visualização (<span id="preview-count">0</span> arquivos)</label>
-                <div id="preview-list" class="border rounded p-2 border-zinc-200" style="max-height:200px; overflow:auto; font-size:0.9rem;"></div>
+                <div id="preview-list" class="border rounded p-2 border-zinc-300" style="max-height:200px; overflow:auto; font-size:0.9rem;"></div>
             </div>
 
             ${this.progressHTML()}

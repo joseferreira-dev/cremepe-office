@@ -1307,7 +1307,7 @@ var ExcelSplitFeature = class extends Feature {
 
             <div id="split-preview-area" style="display:none;" class="mt-4">
                 <label class="font-semibold text-zinc-600">Pr\xE9-visualiza\xE7\xE3o</label>
-                <div id="split-preview-list" class="border rounded p-2 border-zinc-200" style="max-height:200px; overflow:auto; font-size:0.9rem;"></div>
+                <div id="split-preview-list" class="border rounded p-2 border-zinc-300" style="max-height:200px; overflow:auto; font-size:0.9rem;"></div>
             </div>
 
             ${this.logHTML()}
@@ -1999,7 +1999,7 @@ var CollectFeature = class extends Feature {
 
             <div id="preview-area" style="display:none;">
                 <label class="font-semibold text-zinc-600">Pr\xE9-visualiza\xE7\xE3o (<span id="preview-count">0</span> arquivos)</label>
-                <div id="preview-list" class="border rounded p-2 border-zinc-200" style="max-height:200px; overflow:auto; font-size:0.9rem;"></div>
+                <div id="preview-list" class="border rounded p-2 border-zinc-300" style="max-height:200px; overflow:auto; font-size:0.9rem;"></div>
             </div>
 
             ${this.progressHTML()}
@@ -2408,7 +2408,7 @@ var DuplicatesFeature = class extends Feature {
 
             <div id="duplicates-result" style="display:none;" class="mt-4">
                 <label class="font-semibold text-zinc-600">Resultado (<span id="duplicates-count">0</span> grupos)</label>
-                <div id="duplicates-list" class="border rounded p-2 border-zinc-200" style="max-height:300px; overflow:auto; font-size:0.9rem;"></div>
+                <div id="duplicates-list" class="border rounded p-2 border-zinc-300" style="max-height:300px; overflow:auto; font-size:0.9rem;"></div>
                 <div class="mt-2">
                     <label class="form-label">A\xE7\xE3o para duplicatas (manter o primeiro)</label>
                     <select id="duplicates-action" class="form-select">
@@ -2594,7 +2594,7 @@ var OrganizeFeature = class extends Feature {
 
             <div id="organize-preview-area" style="display:none;">
                 <label class="font-semibold text-zinc-600">Pr\xE9-visualiza\xE7\xE3o</label>
-                <div id="organize-preview-list" class="border rounded p-2 border-zinc-200" style="max-height:300px; overflow:auto; font-size:0.9rem;"></div>
+                <div id="organize-preview-list" class="border rounded p-2 border-zinc-300" style="max-height:300px; overflow:auto; font-size:0.9rem;"></div>
             </div>
 
             ${this.progressHTML()}
@@ -2791,7 +2791,7 @@ var RenameFeature = class extends Feature {
 
             <div id="rename-preview-area" style="display:none;">
                 <label class="font-semibold text-zinc-600">Pr\xE9-visualiza\xE7\xE3o (<span id="rename-preview-count">0</span> arquivos)</label>
-                <div id="rename-preview-list" class="border rounded p-2 border-zinc-200" style="max-height:250px; overflow:auto; font-size:0.9rem;">
+                <div id="rename-preview-list" class="border rounded p-2 border-zinc-300" style="max-height:250px; overflow:auto; font-size:0.9rem;">
                     <table class="table table-sm table-striped mb-0">
                         <thead><tr><th>Nome atual</th><th>Novo nome</th></tr></thead>
                         <tbody id="rename-preview-tbody"></tbody>
@@ -3042,7 +3042,7 @@ var RenameByContentFeature = class extends Feature {
 
             <div id="rename-content-preview-area" style="display:none;">
                 <label class="font-semibold text-zinc-600">Pr\xE9-visualiza\xE7\xE3o</label>
-                <div id="rename-content-preview-list" class="border rounded p-2 border-zinc-200" style="max-height:300px; overflow:auto; font-size:0.9rem;">
+                <div id="rename-content-preview-list" class="border rounded p-2 border-zinc-300" style="max-height:300px; overflow:auto; font-size:0.9rem;">
                     <table class="table table-sm table-striped mb-0">
                         <thead><tr><th>Original</th><th>Novo nome</th><th>Status</th></tr></thead>
                         <tbody id="rename-content-preview-tbody"></tbody>
@@ -3219,7 +3219,7 @@ var ReportFeature = class extends Feature {
 
             <div id="report-result" style="display:none;" class="mt-4">
                 <label class="font-semibold text-zinc-600">Resultado</label>
-                <div id="report-content" class="border rounded p-2 border-zinc-200" style="max-height:400px; overflow:auto; font-family:monospace; font-size:0.85rem; white-space:pre-wrap;"></div>
+                <div id="report-content" class="border rounded p-2 border-zinc-300" style="max-height:400px; overflow:auto; font-family:monospace; font-size:0.85rem; white-space:pre-wrap;"></div>
             </div>
 
             ${this.logHTML()}
@@ -4826,7 +4826,7 @@ var PDFMergeFeature = class extends Feature {
                             </button>
                         </div>
                     </div>
-                    <div id="pdf-merge-list" class="border rounded p-2 border-zinc-200" style="min-height:100px; max-height:400px; overflow-y:auto;">
+                    <div id="pdf-merge-list" class="border rounded p-2 border-zinc-300" style="min-height:100px; max-height:400px; overflow-y:auto;">
                         <p class="text-zinc-500 text-center my-4">Nenhum PDF adicionado. Clique em "Adicionar PDFs" para come\xE7ar.</p>
                     </div>
                     <div class="mt-2 text-zinc-500 text-sm">
@@ -4853,7 +4853,7 @@ var PDFMergeFeature = class extends Feature {
             <!-- preview da ordem (antes: alert(); inline como as outras8 previews) -->
             <div id="pdf-merge-order" style="display:none;" class="mt-4">
                 <label class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-500">Ordem dos PDFs</label>
-                <div id="pdf-merge-order-list" class="border rounded border-zinc-200 p-3 text-sm" style="max-height:250px; overflow:auto;"></div>
+                <div id="pdf-merge-order-list" class="border rounded border-zinc-300 p-3 text-sm" style="max-height:250px; overflow:auto;"></div>
             </div>
 
             ${this.progressHTML()}
@@ -5292,7 +5292,7 @@ var PDFOcrFeature = class extends Feature {
                         <h5 class="card-title section-title" id="ocr-result-title">Resultado</h5>
                         <div id="ocr-stats" class="mb-3 flex flex-wrap gap-2"></div>
                         <pre id="ocr-texto"
-                             class="text-sm bg-zinc-50 border border-zinc-200 rounded p-2"
+                             class="text-sm bg-zinc-50 border border-zinc-300 rounded p-2"
                              style="max-height:340px; overflow:auto; white-space:pre-wrap;"></pre>
                     </div>
                 </div>
@@ -6008,7 +6008,7 @@ var PDFSplitFeature = class extends Feature {
 
             <div id="split-preview-area" style="display:none;" class="mt-4">
                 <label class="font-semibold text-zinc-600">Pr\xE9-visualiza\xE7\xE3o</label>
-                <div id="split-preview-list" class="border rounded p-2 border-zinc-200" style="max-height:200px; overflow:auto; font-size:0.9rem;"></div>
+                <div id="split-preview-list" class="border rounded p-2 border-zinc-300" style="max-height:200px; overflow:auto; font-size:0.9rem;"></div>
             </div>
 
             ${this.progressHTML()}
@@ -6774,7 +6774,7 @@ var ExtractImagesFeature = class extends Feature {
                  o usuario ve o output sem rolar alem do log) -->
             <div id="extract-result" style="display:none;" class="mt-4">
                 <label class="font-semibold text-zinc-600">Imagens extra\xEDdas</label>
-                <div id="extract-list" class="border rounded p-2 border-zinc-200" style="max-height:200px; overflow:auto; font-size:0.9rem;"></div>
+                <div id="extract-list" class="border rounded p-2 border-zinc-300" style="max-height:200px; overflow:auto; font-size:0.9rem;"></div>
             </div>
 
             ${this.logHTML()}

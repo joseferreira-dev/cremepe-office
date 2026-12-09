@@ -101,7 +101,7 @@ export class RenameFeature extends Feature {
 
             <div id="rename-preview-area" style="display:none;">
                 <label class="font-semibold text-zinc-600">Pré-visualização (<span id="rename-preview-count">0</span> arquivos)</label>
-                <div id="rename-preview-list" class="border rounded p-2 border-zinc-200" style="max-height:250px; overflow:auto; font-size:0.9rem;">
+                <div id="rename-preview-list" class="border rounded p-2 border-zinc-300" style="max-height:250px; overflow:auto; font-size:0.9rem;">
                     <table class="table table-sm table-striped mb-0">
                         <thead><tr><th>Nome atual</th><th>Novo nome</th></tr></thead>
                         <tbody id="rename-preview-tbody"></tbody>

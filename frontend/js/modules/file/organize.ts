@@ -69,7 +69,7 @@ export class OrganizeFeature extends Feature {
 
             <div id="organize-preview-area" style="display:none;">
                 <label class="font-semibold text-zinc-600">Pré-visualização</label>
-                <div id="organize-preview-list" class="border rounded p-2 border-zinc-200" style="max-height:300px; overflow:auto; font-size:0.9rem;"></div>
+                <div id="organize-preview-list" class="border rounded p-2 border-zinc-300" style="max-height:300px; overflow:auto; font-size:0.9rem;"></div>
             </div>
 
             ${this.progressHTML()}

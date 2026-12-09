@@ -95,7 +95,7 @@ export class PDFOcrFeature extends Feature {
                         <h5 class="card-title section-title" id="ocr-result-title">Resultado</h5>
                         <div id="ocr-stats" class="mb-3 flex flex-wrap gap-2"></div>
                         <pre id="ocr-texto"
-                             class="text-sm bg-zinc-50 border border-zinc-200 rounded p-2"
+                             class="text-sm bg-zinc-50 border border-zinc-300 rounded p-2"
                              style="max-height:340px; overflow:auto; white-space:pre-wrap;"></pre>
                     </div>
                 </div>

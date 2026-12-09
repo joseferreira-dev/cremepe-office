@@ -74,7 +74,7 @@ export class ReportFeature extends Feature {
 
             <div id="report-result" style="display:none;" class="mt-4">
                 <label class="font-semibold text-zinc-600">Resultado</label>
-                <div id="report-content" class="border rounded p-2 border-zinc-200" style="max-height:400px; overflow:auto; font-family:monospace; font-size:0.85rem; white-space:pre-wrap;"></div>
+                <div id="report-content" class="border rounded p-2 border-zinc-300" style="max-height:400px; overflow:auto; font-family:monospace; font-size:0.85rem; white-space:pre-wrap;"></div>
             </div>
 
             ${this.logHTML()}

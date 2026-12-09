@@ -65,7 +65,7 @@ export class ExcelSplitFeature extends Feature {
 
             <div id="split-preview-area" style="display:none;" class="mt-4">
                 <label class="font-semibold text-zinc-600">Pré-visualização</label>
-                <div id="split-preview-list" class="border rounded p-2 border-zinc-200" style="max-height:200px; overflow:auto; font-size:0.9rem;"></div>
+                <div id="split-preview-list" class="border rounded p-2 border-zinc-300" style="max-height:200px; overflow:auto; font-size:0.9rem;"></div>
             </div>
 
             ${this.logHTML()}
