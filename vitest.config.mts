@@ -20,11 +20,12 @@ export default defineConfig({
         coverage: {
             provider: 'v8',
             reporter: ['text'],
-            // Piso, não meta: medido em12/2026 =6,75% (só4 módulos têm
-            // teste unitário; o resto é wiring de UI coberto pelo smoke).
+            // Piso, não meta: medido em12/2026 =10,94% linhas (11 arquivos
+            // com teste unitário: search, undo, toast, favorites, meta,
+            // feature, contexto, activities, file/utils, api-parcial).
             // Serve para NÃO REGREDIR — se alguém apagar teste ou entrar
             // módulo grande sem teste, o gate falha.
-            thresholds: { statements: 6, lines: 6 },
+            thresholds: { statements: 10, lines: 10 },
         },
     },
 });
