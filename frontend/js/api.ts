@@ -5,6 +5,7 @@ import { API_BASE } from '../config.js';
 export { API_BASE };
 
 import { Atividades } from './activities.js';
+import { aviso } from './toast.js';
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -187,6 +188,21 @@ function devoRegistrar(endpoint: string): boolean {
     return true;
 }
 
+/**
+ * Pós-operação: se o backend anexou `validation` e a saída está
+ * corrompida, avisa na hora. O hook em _finish_job valida todo PDF
+ * gerado — aqui só exibimos o resultado. Toast (não log): o aviso
+ * precisa ser visto mesmo trocando de tela.
+ */
+function avisarSeSaidaCorrompida(data: unknown): void {
+    const v = (data as { validation?: { valid?: boolean; issues?: string[] } } | null)?.validation;
+    if (!v || v.valid !== false) return;
+    const primeira = v.issues?.[0];
+    aviso(primeira
+        ? `Saída com problemas: ${primeira}`
+        : 'Arquivo gerado pode estar corrompido — valide-o.');
+}
+
 async function apiRequest(endpoint: string, method = 'GET', body: unknown = null): Promise<any> {
     const url = `${API_BASE}${endpoint}`;
     const options: RequestInit = { method, headers: { 'Content-Type': 'application/json' } };
@@ -201,6 +217,7 @@ async function apiRequest(endpoint: string, method = 'GET', body: unknown = null
             try {
                 const resultado = await pollJob(data.job_id);
                 mostrarResultado(resultado);
+                avisarSeSaidaCorrompida(resultado);
                 dispararHooks(endpoint, resultado);
                 if (devoRegistrar(endpoint)) {
                     void Atividades.registrar(resumoDaOperacao(resultado), true);
@@ -212,6 +229,7 @@ async function apiRequest(endpoint: string, method = 'GET', body: unknown = null
         }
         assertSuccessEnvelope(data);
         mostrarResultado(data);
+        avisarSeSaidaCorrompida(data);
         dispararHooks(endpoint, data);
         if (devoRegistrar(endpoint)) {
             void Atividades.registrar(resumoDaOperacao(data), true);

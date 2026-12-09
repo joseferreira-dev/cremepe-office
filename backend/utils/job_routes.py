@@ -113,4 +113,14 @@ def _finish_job(job, rv) -> None:
         message = data.get("error") if isinstance(data, dict) else str(data)
         job.fail(message, status=status)
     else:
+        # Pos-operacao: se a resposta produziu PDF, valida a saida e
+        # anexa `validation` — corrupcao (ex.: referencia trocada do
+        # PyPDF2 antigo) aparece NA HORA, sem o usuario precisar lembrar
+        # de validar depois. Nunca falha a operacao (anotativa).
+        if isinstance(data, dict):
+            try:
+                from utils.output_validation import validar_saida_pdf
+                data = validar_saida_pdf(data)
+            except Exception as exc:  # validacao nunca derruba o job
+                logger.warning("Pos-validacao de saida falhou: %s", exc)
         job.succeed(data)

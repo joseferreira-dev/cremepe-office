@@ -126,6 +126,27 @@ var Atividades = {
   }
 };
 
+// frontend/js/toast.ts
+var DURACAO_MS = 5e3;
+var timer = null;
+function aviso(mensagem) {
+  let box = document.getElementById("toast");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "toast";
+    box.setAttribute("role", "alert");
+    box.setAttribute("aria-live", "assertive");
+    document.body.appendChild(box);
+  }
+  box.textContent = mensagem;
+  box.style.display = "block";
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(() => {
+    box.style.display = "none";
+    timer = null;
+  }, DURACAO_MS);
+}
+
 // frontend/js/api.ts
 var sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 var hooksAposPost = [];
@@ -235,6 +256,12 @@ function devoRegistrar(endpoint) {
   if (/^\/pdf\/info$|^\/files\/list$|^\/excel\/read$/.test(endpoint)) return false;
   return true;
 }
+function avisarSeSaidaCorrompida(data) {
+  const v = data?.validation;
+  if (!v || v.valid !== false) return;
+  const primeira = v.issues?.[0];
+  aviso(primeira ? `Sa\xEDda com problemas: ${primeira}` : "Arquivo gerado pode estar corrompido \u2014 valide-o.");
+}
 async function apiRequest(endpoint, method = "GET", body = null) {
   const url = `${API_BASE}${endpoint}`;
   const options = { method, headers: { "Content-Type": "application/json" } };
@@ -248,6 +275,7 @@ async function apiRequest(endpoint, method = "GET", body = null) {
       try {
         const resultado = await pollJob(data.job_id);
         mostrarResultado(resultado);
+        avisarSeSaidaCorrompida(resultado);
         dispararHooks(endpoint, resultado);
         if (devoRegistrar(endpoint)) {
           void Atividades.registrar(resumoDaOperacao(resultado), true);
@@ -259,6 +287,7 @@ async function apiRequest(endpoint, method = "GET", body = null) {
     }
     assertSuccessEnvelope(data);
     mostrarResultado(data);
+    avisarSeSaidaCorrompida(data);
     dispararHooks(endpoint, data);
     if (devoRegistrar(endpoint)) {
       void Atividades.registrar(resumoDaOperacao(data), true);
@@ -524,27 +553,6 @@ var DomainModule = class {
     }
   }
 };
-
-// frontend/js/toast.ts
-var DURACAO_MS = 5e3;
-var timer = null;
-function aviso(mensagem) {
-  let box = document.getElementById("toast");
-  if (!box) {
-    box = document.createElement("div");
-    box.id = "toast";
-    box.setAttribute("role", "alert");
-    box.setAttribute("aria-live", "assertive");
-    document.body.appendChild(box);
-  }
-  box.textContent = mensagem;
-  box.style.display = "block";
-  if (timer) clearTimeout(timer);
-  timer = setTimeout(() => {
-    box.style.display = "none";
-    timer = null;
-  }, DURACAO_MS);
-}
 
 // frontend/js/modules/file/utils.ts
 var FileUtils = {
