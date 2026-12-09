@@ -227,7 +227,12 @@ export class HomePage extends Feature {
                     </button>
                     <div class="card-body">
                         <div class="card-icon mb-1 ${style.chip}"><i data-lucide="${card.icon}"></i></div>
-                        <h5 class="card-title">${card.title}</h5>
+                        <!-- h3, não h5: com o h1 do documento e o h2
+                             "Acesso Rápido", um h5 pulava níveis
+                             (axe: heading-order). Tailwind zera o
+                             tamanho dos h1-h6 e .card-title define o
+                             seu — visualmente idêntico. -->
+                        <h3 class="card-title">${card.title}</h3>
                         <p class="card-text">${card.desc}</p>
                         <div class="mt-auto flex items-center gap-2 pt-1">
                             <span class="badge ${style.badge}">${card.section}</span>

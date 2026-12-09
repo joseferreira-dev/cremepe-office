@@ -263,6 +263,39 @@ function cleanup() {
         // página pronta: arranque acabou, volta ao timeout normal
         timeoutMs = 30000;
 
+        // ===== axe-core: acessibilidade automatizada =====
+        // Injetado UMA vez: a navegação é SPA (window.navigateTo), então
+        // o contexto do axe sobrevive às trocas de tela.
+        // Usa send() direto com returnByValue:false — avaliar638KB como
+        // expressão e serializar o valor de retorno seria à toa.
+        const axeSrc = fs.readFileSync(
+            path.join(__dirname, '..', 'node_modules', 'axe-core', 'axe.min.js'),
+            'utf8');
+        let axeOk = false;
+        try {
+            await send('Runtime.evaluate', { expression: axeSrc, returnByValue: false });
+            axeOk = await evaluate('!!window.axe && typeof window.axe.run === "function"');
+        } catch (e) {
+            exceptions.push('axe: injecao falhou: ' + e.message);
+        }
+
+        const violacoes = [];
+        async function avaliarAxe(rotulo) {
+            const bruto = await evaluate(
+                `axe.run(document, { resultTypes: ['violations'] })` +
+                `.then(r => JSON.stringify({ violacoes: r.violations.map(v => ({` +
+                ` id: v.id, impact: v.impact, n: v.nodes.length,` +
+                ` alvo: (v.nodes[0] && v.nodes[0].target || []).join(' ') })) }))` +
+                `.catch(e => JSON.stringify({ erro: e.message }))`
+            );
+            const dados = JSON.parse(bruto);
+            if (dados.erro) {
+                exceptions.push(`axe (${rotulo}): ${dados.erro}`);
+                return;
+            }
+            for (const v of dados.violacoes) violacoes.push({ pagina: rotulo, ...v });
+        }
+
         // Indicador de saúde do backend (classes CSS, não estilos inline).
         // O app SÓ reavalia a cada5s (setInterval em app.ts) e a 1ª
         // tentativa roda no DOMContentLoaded — quando o backend ainda
@@ -333,6 +366,8 @@ function cleanup() {
             if (page !== 'home') {
                 await shot(`${page}.png`);
             }
+            // axe nesta tela de domínio (sidebar + menu + lista de features)
+            if (axeOk) await avaliarAxe(page);
             const featureIds = await evaluate(
                 "Array.from(document.querySelectorAll('.feature-list li')).map(li => li.dataset.feature)"
             );
@@ -971,6 +1006,46 @@ function cleanup() {
         }
 
         console.log(`features percorridas: ${featuresVisited}`);
+
+        // ===== axe-core: resultado =====
+        // critica = inacessível para quem navega com leitor de tela -> falha.
+        // serious/moderate/minor são LOGADOS (a barra está lá para ir
+        // fechando aos poucos sem travar o gate em tudo de uma vez).
+        if (!axeOk) {
+            exceptions.push('axe: nao foi injetado — a11y automatizada sem cobertura');
+        } else {
+            const porImpacto = violacoes.reduce((acc, v) => {
+                acc[v.impact] = (acc[v.impact] || 0) + 1;
+                return acc;
+            }, {});
+            const resumo = Object.entries(porImpacto)
+                .map(([k, n]) => `${k}:${n}`).join(', ') || 'nenhuma';
+            console.log(`axe: ${violacoes.length} violacao(oes) (${resumo})`);
+            for (const v of violacoes.slice(0, 30)) {
+                console.log(`   [${v.impact}] ${v.id} @${v.pagina}: ${v.alvo} (${v.n} no)`);
+            }
+            // critical = inacessível para quem navega com leitor de tela;
+            // serious = problema real de leitura (contraste). Os dois
+            // bloqueiam. moderate/minor (estrutura de headings) são só
+            // logados — fechar esses exige reestruturar os títulos das
+            // telas e fica para depois, sem travar o gate em tudo.
+            const bloqueantes = violacoes
+                .filter((v) => v.impact === 'critical' || v.impact === 'serious');
+            if (bloqueantes.length) {
+                const partes = [];
+                const crit = bloqueantes.filter((v) => v.impact === 'critical');
+                const ser = bloqueantes.filter((v) => v.impact === 'serious');
+                if (crit.length) {
+                    partes.push(`${crit.length} CRITICA(S): ` +
+                        crit.map((v) => `${v.id}@${v.pagina}`).join(', '));
+                }
+                if (ser.length) {
+                    partes.push(`${ser.length} SERIOUS: ` +
+                        ser.map((v) => `${v.id}@${v.pagina}`).join(', '));
+                }
+                exceptions.push(`axe: ${partes.join(' | ')}`);
+            }
+        }
 
         // Sonda de enforcement: um script inline INJETADO deve ser
         // bloqueado (senão o meta CSP está inoperante). A violação

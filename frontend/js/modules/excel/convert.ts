@@ -39,7 +39,10 @@ export class ExcelConvertFeature extends Feature {
                     <div class="card mb-4">
                         <div class="card-body">
                             <h5 class="card-title section-title">Formato de entrada</h5>
-                            <select id="excel-input-format" class="form-select">
+                            <!-- aria-label: o <h5> acima NÃO rotula o select
+                                 (axe: "select-name") -->
+                            <select id="excel-input-format" class="form-select"
+                                    aria-label="Formato de entrada">
                                 <option value="xlsx">XLSX</option>
                                 <option value="csv">CSV</option>
                             </select>
@@ -50,7 +53,8 @@ export class ExcelConvertFeature extends Feature {
                     <div class="card mb-4">
                         <div class="card-body">
                             <h5 class="card-title section-title">Formato de saída</h5>
-                            <select id="excel-output-format" class="form-select">
+                            <select id="excel-output-format" class="form-select"
+                                    aria-label="Formato de saída">
                                 <option value="xlsx">XLSX</option>
                                 <option value="csv">CSV</option>
                                 <option value="xls">XLS (Excel 97-2003)</option>
@@ -67,11 +71,11 @@ export class ExcelConvertFeature extends Feature {
                     <h5 class="card-title section-title">Opções</h5>
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="excel-recursive">
-                        <label class="form-check-label">Incluir subpastas</label>
+                        <label class="form-check-label" for="excel-recursive">Incluir subpastas</label>
                     </div>
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="excel-overwrite">
-                        <label class="form-check-label">Sobrescrever arquivos existentes</label>
+                        <label class="form-check-label" for="excel-overwrite">Sobrescrever arquivos existentes</label>
                     </div>
                 </div>
             </div>

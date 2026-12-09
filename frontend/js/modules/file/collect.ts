@@ -47,11 +47,13 @@ export class CollectFeature extends Feature {
                     <h5 class="card-title section-title">Opções</h5>
                     <div class="grid grid-cols-12 gap-4">
                         <div class="md:col-span-4">
-                            <div class="form-check"><input class="form-check-input" type="checkbox" id="recursive" checked> <label class="form-check-label">Recursivo (incluir subpastas)</label></div>
-                            <div class="form-check"><input class="form-check-input" type="checkbox" id="copy-files"> <label class="form-check-label">Copiar (manter arquivos originais)</label></div>
-                            <div class="form-check"><input class="form-check-input" type="checkbox" id="preserve-structure"> <label class="form-check-label">Preservar estrutura de pastas original</label></div>
-                            <div class="form-check"><input class="form-check-input" type="checkbox" id="include-hidden"> <label class="form-check-label">Incluir arquivos ocultos</label></div>
-                            <div class="form-check"><input class="form-check-input" type="checkbox" id="delete-empty"> <label class="form-check-label">Excluir pastas vazias (após mover)</label></div>
+                            <!-- labels COM for: sem ele o input fica
+                                 sem rotulo associado (axe: "label") -->
+                            <div class="form-check"><input class="form-check-input" type="checkbox" id="recursive" checked> <label class="form-check-label" for="recursive">Recursivo (incluir subpastas)</label></div>
+                            <div class="form-check"><input class="form-check-input" type="checkbox" id="copy-files"> <label class="form-check-label" for="copy-files">Copiar (manter arquivos originais)</label></div>
+                            <div class="form-check"><input class="form-check-input" type="checkbox" id="preserve-structure"> <label class="form-check-label" for="preserve-structure">Preservar estrutura de pastas original</label></div>
+                            <div class="form-check"><input class="form-check-input" type="checkbox" id="include-hidden"> <label class="form-check-label" for="include-hidden">Incluir arquivos ocultos</label></div>
+                            <div class="form-check"><input class="form-check-input" type="checkbox" id="delete-empty"> <label class="form-check-label" for="delete-empty">Excluir pastas vazias (após mover)</label></div>
                         </div>
                         <div class="md:col-span-8">
                             <div class="mb-2">
@@ -63,8 +65,8 @@ export class CollectFeature extends Feature {
                                 <input type="number" id="days-back" class="form-control" value="" placeholder="Ex: 7" min="1">
                             </div>
                             <div>
-                                <label class="form-label">Em caso de conflito (nomes iguais)</label>
-                                <select id="on-conflict" class="form-select">
+                                <label class="form-label" for="on-conflict">Em caso de conflito (nomes iguais)</label>
+                                <select id="on-conflict" class="form-select" aria-label="Em caso de conflito (nomes iguais)">
                                     <option value="skip">Pular</option>
                                     <option value="overwrite">Sobrescrever</option>
                                     <option value="rename">Renomear automaticamente</option>

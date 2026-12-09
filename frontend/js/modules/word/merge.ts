@@ -48,7 +48,7 @@ export class MergeFeature extends Feature {
                     <h5 class="card-title section-title">Opções</h5>
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="merge-page-breaks" checked>
-                        <label class="form-check-label">Inserir quebra de página entre documentos</label>
+                        <label class="form-check-label" for="merge-page-breaks">Inserir quebra de página entre documentos</label>
                     </div>
                 </div>
             </div>

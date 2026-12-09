@@ -64,15 +64,19 @@
         @apply disabled:pointer-events-none disabled:opacity-50;
     }
     .btn-success {
-        @apply bg-gradient-to-br from-brand-600 to-teal-600 text-white shadow-md shadow-brand-600/25;
-        @apply hover:from-brand-700 hover:to-teal-700 hover:shadow-lg hover:shadow-brand-600/30;
+        /* texto branco exige4,5:1 — brand-600 da4,03 e o final do
+           gradiente (teal-600) so3,66. Os -700 passam (5,38 /5,39). */
+        @apply bg-gradient-to-br from-brand-700 to-teal-700 text-white shadow-md shadow-brand-700/25;
+        @apply hover:from-brand-800 hover:to-teal-800 hover:shadow-lg hover:shadow-brand-700/30;
         @apply active:scale-[0.98];
     }
     .btn-outline-secondary {
         @apply border border-line bg-white text-zinc-700 shadow-xs hover:border-zinc-500 hover:bg-zinc-50;
     }
     .btn-outline-success {
-        @apply border border-brand-600 bg-white text-brand-700 hover:bg-brand-600 hover:text-white;
+        /* o HOVER inverte para branco sobre brand-600 =4,03 (reprova);
+           brand-700 =5,38. O axe não alcança hover — medido à mão. */
+        @apply border border-brand-600 bg-white text-brand-700 hover:bg-brand-700 hover:text-white;
     }
     .btn-outline-danger {
         @apply border border-rose-500 bg-white text-rose-600 hover:bg-rose-600 hover:text-white;
@@ -546,10 +550,14 @@
     .chip-word { @apply bg-sky-50 text-sky-600; }
     .chip-excel { @apply bg-emerald-50 text-emerald-600; }
     /* botões de card na cor da seção */
-    .btn-arquivos { @apply bg-amber-600 text-white shadow-md shadow-amber-600/25 hover:bg-amber-700; }
-    .btn-pdf { @apply bg-rose-600 text-white shadow-md shadow-rose-600/25 hover:bg-rose-700; }
-    .btn-word { @apply bg-sky-600 text-white shadow-md shadow-sky-600/25 hover:bg-sky-700; }
-    .btn-excel { @apply bg-emerald-600 text-white shadow-md shadow-emerald-600/25 hover:bg-emerald-700; }
+    /* Botões de domínio: texto branco exige4,5:1. Os -600 reprovavam
+       em4 de5 (amber3,19 / sky4,02 / emerald3,67 / brand4,03); os -700
+       passam todos (5,05 a6,06). O axe só acusou .btn-arquivos porque
+       só aqueles cards estavam renderizados na varredura. */
+    .btn-arquivos { @apply bg-amber-700 text-white shadow-md shadow-amber-700/25 hover:bg-amber-800; }
+    .btn-pdf { @apply bg-rose-700 text-white shadow-md shadow-rose-700/25 hover:bg-rose-800; }
+    .btn-word { @apply bg-sky-700 text-white shadow-md shadow-sky-700/25 hover:bg-sky-800; }
+    .btn-excel { @apply bg-emerald-700 text-white shadow-md shadow-emerald-700/25 hover:bg-emerald-800; }
     /* badge de seção na cor da seção */
     .badge-arquivos { @apply bg-amber-100 text-amber-700; }
     .badge-pdf { @apply bg-rose-100 text-rose-700; }

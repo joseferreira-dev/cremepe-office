@@ -796,7 +796,10 @@ var ExcelConvertFeature = class extends Feature {
                     <div class="card mb-4">
                         <div class="card-body">
                             <h5 class="card-title section-title">Formato de entrada</h5>
-                            <select id="excel-input-format" class="form-select">
+                            <!-- aria-label: o <h5> acima N\xC3O rotula o select
+                                 (axe: "select-name") -->
+                            <select id="excel-input-format" class="form-select"
+                                    aria-label="Formato de entrada">
                                 <option value="xlsx">XLSX</option>
                                 <option value="csv">CSV</option>
                             </select>
@@ -807,7 +810,8 @@ var ExcelConvertFeature = class extends Feature {
                     <div class="card mb-4">
                         <div class="card-body">
                             <h5 class="card-title section-title">Formato de sa\xEDda</h5>
-                            <select id="excel-output-format" class="form-select">
+                            <select id="excel-output-format" class="form-select"
+                                    aria-label="Formato de sa\xEDda">
                                 <option value="xlsx">XLSX</option>
                                 <option value="csv">CSV</option>
                                 <option value="xls">XLS (Excel 97-2003)</option>
@@ -824,11 +828,11 @@ var ExcelConvertFeature = class extends Feature {
                     <h5 class="card-title section-title">Op\xE7\xF5es</h5>
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="excel-recursive">
-                        <label class="form-check-label">Incluir subpastas</label>
+                        <label class="form-check-label" for="excel-recursive">Incluir subpastas</label>
                     </div>
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="excel-overwrite">
-                        <label class="form-check-label">Sobrescrever arquivos existentes</label>
+                        <label class="form-check-label" for="excel-overwrite">Sobrescrever arquivos existentes</label>
                     </div>
                 </div>
             </div>
@@ -1958,11 +1962,13 @@ var CollectFeature = class extends Feature {
                     <h5 class="card-title section-title">Op\xE7\xF5es</h5>
                     <div class="grid grid-cols-12 gap-4">
                         <div class="md:col-span-4">
-                            <div class="form-check"><input class="form-check-input" type="checkbox" id="recursive" checked> <label class="form-check-label">Recursivo (incluir subpastas)</label></div>
-                            <div class="form-check"><input class="form-check-input" type="checkbox" id="copy-files"> <label class="form-check-label">Copiar (manter arquivos originais)</label></div>
-                            <div class="form-check"><input class="form-check-input" type="checkbox" id="preserve-structure"> <label class="form-check-label">Preservar estrutura de pastas original</label></div>
-                            <div class="form-check"><input class="form-check-input" type="checkbox" id="include-hidden"> <label class="form-check-label">Incluir arquivos ocultos</label></div>
-                            <div class="form-check"><input class="form-check-input" type="checkbox" id="delete-empty"> <label class="form-check-label">Excluir pastas vazias (ap\xF3s mover)</label></div>
+                            <!-- labels COM for: sem ele o input fica
+                                 sem rotulo associado (axe: "label") -->
+                            <div class="form-check"><input class="form-check-input" type="checkbox" id="recursive" checked> <label class="form-check-label" for="recursive">Recursivo (incluir subpastas)</label></div>
+                            <div class="form-check"><input class="form-check-input" type="checkbox" id="copy-files"> <label class="form-check-label" for="copy-files">Copiar (manter arquivos originais)</label></div>
+                            <div class="form-check"><input class="form-check-input" type="checkbox" id="preserve-structure"> <label class="form-check-label" for="preserve-structure">Preservar estrutura de pastas original</label></div>
+                            <div class="form-check"><input class="form-check-input" type="checkbox" id="include-hidden"> <label class="form-check-label" for="include-hidden">Incluir arquivos ocultos</label></div>
+                            <div class="form-check"><input class="form-check-input" type="checkbox" id="delete-empty"> <label class="form-check-label" for="delete-empty">Excluir pastas vazias (ap\xF3s mover)</label></div>
                         </div>
                         <div class="md:col-span-8">
                             <div class="mb-2">
@@ -1974,8 +1980,8 @@ var CollectFeature = class extends Feature {
                                 <input type="number" id="days-back" class="form-control" value="" placeholder="Ex: 7" min="1">
                             </div>
                             <div>
-                                <label class="form-label">Em caso de conflito (nomes iguais)</label>
-                                <select id="on-conflict" class="form-select">
+                                <label class="form-label" for="on-conflict">Em caso de conflito (nomes iguais)</label>
+                                <select id="on-conflict" class="form-select" aria-label="Em caso de conflito (nomes iguais)">
                                     <option value="skip">Pular</option>
                                     <option value="overwrite">Sobrescrever</option>
                                     <option value="rename">Renomear automaticamente</option>
@@ -7044,7 +7050,7 @@ var MergeFeature = class extends Feature {
                     <h5 class="card-title section-title">Op\xE7\xF5es</h5>
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="merge-page-breaks" checked>
-                        <label class="form-check-label">Inserir quebra de p\xE1gina entre documentos</label>
+                        <label class="form-check-label" for="merge-page-breaks">Inserir quebra de p\xE1gina entre documentos</label>
                     </div>
                 </div>
             </div>
@@ -7637,7 +7643,12 @@ var HomePage = class extends Feature {
                     </button>
                     <div class="card-body">
                         <div class="card-icon mb-1 ${style.chip}"><i data-lucide="${card.icon}"></i></div>
-                        <h5 class="card-title">${card.title}</h5>
+                        <!-- h3, n\xE3o h5: com o h1 do documento e o h2
+                             "Acesso R\xE1pido", um h5 pulava n\xEDveis
+                             (axe: heading-order). Tailwind zera o
+                             tamanho dos h1-h6 e .card-title define o
+                             seu \u2014 visualmente id\xEAntico. -->
+                        <h3 class="card-title">${card.title}</h3>
                         <p class="card-text">${card.desc}</p>
                         <div class="mt-auto flex items-center gap-2 pt-1">
                             <span class="badge ${style.badge}">${card.section}</span>

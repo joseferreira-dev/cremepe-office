@@ -27,12 +27,17 @@
                  direto — evita clicar por domínio até achar. -->
             <div id="global-search-wrap">
                 <i data-lucide="search" id="global-search-icon" aria-hidden="true"></i>
+                <!-- role=combobox: sem ela, aria-expanded não é permitido
+                     em input[type=search] (axe: "aria-allowed-attr"). É o
+                     padrão combobox+listbox que a UI já usa. -->
                 <input type="search" id="global-search"
                        placeholder="Buscar...  Ctrl+K"
                        autocomplete="off" spellcheck="false"
                        aria-label="Buscar funcionalidade"
                        aria-controls="global-search-results"
-                       aria-expanded="false">
+                       aria-expanded="false"
+                       role="combobox" aria-autocomplete="list"
+                       aria-haspopup="listbox">
                 <div id="global-search-results" role="listbox" hidden></div>
             </div>
 
@@ -65,6 +70,10 @@
 
         <!-- Conteúdo principal -->
         <main id="content" class="grow overflow-auto bg-zinc-50 p-7">
+            <!-- h1 do documento: sem ele nenhuma tela tem nível superior
+                 (axe: page-has-heading-one). sr-only =1px, não afeta o
+                 layout; leitores de tela ganham um título de página. -->
+            <h1 class="sr-only">CREMEPE Office</h1>
             <div id="page-container"></div>
 
             <!-- Barra de resultado: preenchida pelo api.ts quando a
