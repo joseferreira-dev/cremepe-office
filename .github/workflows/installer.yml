@@ -18,8 +18,11 @@ name: Instalador
 # a API de logs do GitHub exige admin, então sem isto uma falha só
 # seria diagnosticável pedindo o log na mão (e o commit status é
 # legível sem autenticação).
+# contents:write é preciso para CRIAR a Release nas tags (`gh release
+# create` precisa publicar conteúdos). Só existe porque o passo roda
+# exclusivamente em tag.
 permissions:
-  contents: read
+  contents: write
   statuses: write
 
 on:
@@ -149,6 +152,26 @@ jobs:
           path: dist/*.exe
           if-no-files-found: error
           retention-days: 30
+
+      # Release automática: `git tag v1.0.0 && git push origin v1.0.0`
+      # e o .exe vai parar na Release sem build manual.
+      # --generate-notes monta o corpo a partir dos commits desde a
+      # release anterior (na primeira não há anterior e pega tudo).
+      - name: Publica no GitHub Release (somente em tag)
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $exe = Get-ChildItem dist -Filter *.exe |
+            Sort-Object Length -Descending | Select-Object -First 1
+          if (-not $exe) { Write-Error "nenhum .exe em dist/ para publicar"; exit 1 }
+          gh release create $env:GITHUB_REF_NAME $exe.FullName `
+            --title "CREMEPE Office $env:GITHUB_REF_NAME" `
+            --generate-notes `
+            --verify-tag
+          Write-Output ("release " + $env:GITHUB_REF_NAME + " <- " + $exe.Name +
+            " (" + [math]::Round($exe.Length/1MB,1) + " MB)")
 
       # ---- diagnostico, so quando algo falhou ----
       - name: Log do build (artefato, so em falha)

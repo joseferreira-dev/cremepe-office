@@ -292,6 +292,18 @@ instalador falharia só na mão de quem fosse distribuir.
   `_internal/`, `tesseract.exe` e os idiomas `por`+`eng`.
 - Publica o `.exe` como **artefato** (retenção de30 dias).
 
+**Publicar uma release** é só tagar:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+O workflow detecta a tag, refaz o build, valida e cria a **GitHub
+Release** com o `.exe` anexado (o corpo sai de `--generate-notes`, a
+partir dos commits desde a release anterior). Sem build manual e sem
+artefato perdido. As mudanças ficam registradas em [`CHANGELOG.md`](CHANGELOG.md).
+
 ### Logs
 
 O backend grava `backend.log` (com rotação) no diretório definido por
