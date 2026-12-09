@@ -619,6 +619,82 @@ def test_validate_pdf_integro(tmp_path, pdf_factory):
         assert expected in ids, ids
 
 
+def _pdf_com_contents(tmp_path, valor, nome):
+    """Página única cujo /Contents é `valor` (o que o usuário reportou).
+
+    bytes viram STREAM via make_stream: atribuir bytes cru faz o pikepdf
+    gravar uma PDF String, não um stream (e o teste passaria batido).
+    """
+    import pikepdf
+    pdf = pikepdf.new()
+    page = pdf.add_blank_page(page_size=(300, 300))
+    if isinstance(valor, (bytes, bytearray)):
+        valor = pdf.make_stream(bytes(valor))
+    page.obj[pikepdf.Name('/Contents')] = valor
+    out = tmp_path / nome
+    pdf.save(str(out))
+    pdf.close()
+    return out
+
+
+def _erro_fluxos(r):
+    c = [x for x in r['checks'] if x['id'] == 'fluxos']
+    assert c, r['checks']
+    return c[0]
+
+
+def test_validate_detecta_contents_apontando_para_dict(tmp_path):
+    """Reportado: pg4/5 do PDF do usuário tinham /Contents = FontDescriptor.
+
+    O validador antigo dizia "válido" — `parse_content_stream` não
+    reclamava de um dict, e a página ficava em branco no Chrome.
+    """
+    import pikepdf
+    from services.pdf_processor import validate_pdf
+
+    d = pikepdf.Dictionary()
+    d[pikepdf.Name('/Type')] = pikepdf.Name('/FontDescriptor')
+    src = _pdf_com_contents(tmp_path, d, 'dict.pdf')
+
+    r = validate_pdf(str(src))
+    assert r['valid'] is False, r
+    fluxos = _erro_fluxos(r)
+    assert fluxos['status'] == 'error', fluxos
+    assert 'não stream' in fluxos['detail'], fluxos
+
+
+def test_validate_detecta_contents_apontando_para_fonte(tmp_path):
+    """Reportado: pg6 do PDF do usuário apontava para um FontFile3 (CFF).
+
+    O stream DECODIFICA sem erro (é um Flate válido), então o teste
+    antigo passava — mas o conteúdo é um programa de fonte, não comandos
+    de desenho, e a página sai em branco.
+    """
+    from services.pdf_processor import validate_pdf
+
+    cff = b'\x01\x00\x04\x02' + b'\x00' * 32 + b'Helvetica-Oblique'
+    src = _pdf_com_contents(tmp_path, cff, 'fonte.pdf')
+
+    r = validate_pdf(str(src))
+    assert r['valid'] is False, r
+    fluxos = _erro_fluxos(r)
+    assert fluxos['status'] == 'error', fluxos
+    assert 'não é conteúdo de página' in fluxos['detail'], fluxos
+
+
+def test_validate_conteudo_saudavel_nao_gera_falso_positivo(tmp_path):
+    """Conteúdo de página de verdade (q/cm/Do/Q) continua passando."""
+    from services.pdf_processor import validate_pdf
+
+    conteudo = b'q\n0.12 0 0 0.12 0 0 cm\n/R9 gs\n100 0 0 100 20 20 cm\n/Im0 Do\nQ\n'
+    src = _pdf_com_contents(tmp_path, conteudo, 'bom.pdf')
+
+    r = validate_pdf(str(src))
+    fluxos = _erro_fluxos(r)
+    assert fluxos['status'] == 'ok', fluxos
+    assert r['valid'] is True, r
+
+
 def test_validate_pdf_vazio(tmp_path):
     from services.pdf_processor import validate_pdf
     src = tmp_path / 'vazio.pdf'

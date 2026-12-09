@@ -2112,14 +2112,102 @@ def _scan_page_boxes(pdf):
     return bad
 
 
+# Assinaturas de binário que NUNCA devem abrir um content stream de
+# página — indicam que /Contents aponta para o objeto errado (programa
+# de fonte, imagem). Caso real: arquivo reportado pelo usuário (producer
+# PyPDF2) com3 de8 páginas "em branco" no Chrome e o validador dizendo
+# "válido": pg4/5 apontavam para um FontDescriptor e pg6 para um
+# FontFile3 (CFF começa com \x01\x00\x04).
+_ASSINATURAS_BINARIAS = (
+    (b'%!PS', 'programa de fonte Type1'),
+    (b'%!Font', 'programa de fonte Type1'),
+    (b'OTTO', 'fonte OpenType'),
+    (b'wOFF', 'fonte WOFF'),
+    (b'ttcf', 'coleção TrueType'),
+    (b'\x89PNG\r\n\x1a\n', 'imagem PNG'),
+    (b'\x00\x00\x00\x0cjP  ', 'imagem JPEG2000'),
+)
+
+
+def _nao_e_conteudo(dados: bytes) -> str:
+    """Motivo pelo qual estes bytes não são conteúdo de página, ou None.
+
+    Conteúdo de página é ASCII de operadores (q, cm, BT, Tf, ...). Um
+    byte de controle/logo de formato no INÍCIO = binário alheio: o
+    CFF começa com \x01, o TrueType com \x00, o JPEG com \xff.
+    """
+    corpo = dados.lstrip(b' \t\r\n\f')
+    if not corpo:
+        return None                      # stream vazio: página em branco
+    if corpo[0] < 0x20 or corpo[0] >= 0x7F:
+        return 'dados binários (não é conteúdo de página)'
+    for magic, nome in _ASSINATURAS_BINARIAS:
+        if corpo.startswith(magic):
+            return nome
+    return None
+
+
 def _scan_content_streams(pdf, progress_span=None):
-    """(página, erro) dos fluxos de conteúdo ilegíveis (decode/parse)."""
+    """(página, erro) dos fluxos ilegíveis OU mal referenciados.
+
+    Três falhas que o teste anterior deixava passar (arquivo real em que
+    o validador dizia "válido" com3 de8 páginas em branco):
+      - /Contents ausente ou apontando para dict/str em vez de
+        stream/array-de-streams  (pg4/5 -> FontDescriptor)
+      - stream que não decodifica
+      - stream que decodifica mas é programa de FONTE/IMAGEM
+        (pg6 -> FontFile3), não comandos de desenho
+    """
     fails = []
     n_pages = len(pdf.pages)
     for i, page in enumerate(pdf.pages, 1):
         if progress_span:
             _report_span(i, n_pages, progress_span, 'Analisando fluxos')
         try:
+            #1) /Contents precisa ser stream ou array de streams
+            c = page.obj.get('/Contents')
+            if c is None:
+                fails.append((i, 'sem /Contents'))
+                continue
+            if isinstance(c, pikepdf.Stream):
+                streams = [c]
+            elif isinstance(c, pikepdf.Array):
+                streams = list(c)
+                if not all(isinstance(s, pikepdf.Stream) for s in streams):
+                    tipos = sorted({type(s).__name__ for s in streams})
+                    fails.append((i, '/Contents contém '
+                                 + '/'.join(tipos) + ', não stream'))
+                    continue
+            else:
+                # pikepdf devolve __name__='Object' tanto para
+                # Dictionary quanto para String — descreve de verdade.
+                if isinstance(c, pikepdf.Dictionary):
+                    desc = 'dicionário'
+                elif isinstance(c, pikepdf.String):
+                    desc = 'string'
+                else:
+                    desc = type(c).__name__
+                fails.append((i, f'/Contents é {desc}, não stream'))
+                continue
+
+            #2) decodifica e não é binário alheio
+            quebrou = False
+            for st in streams:
+                try:
+                    dados = st.read_bytes()
+                except Exception as exc:
+                    fails.append((i, f'stream não decodifica: {exc}'))
+                    quebrou = True
+                    break
+                motivo = _nao_e_conteudo(dados)
+                if motivo:
+                    fails.append((i, f'/Contents aponta para {motivo}'))
+                    quebrou = True
+                    break
+            if quebrou:
+                continue
+
+            #3) parse dos comandos de desenho
             list(pikepdf.parse_content_stream(page))
         except Exception as exc:
             fails.append((i, str(exc)[:80]))
