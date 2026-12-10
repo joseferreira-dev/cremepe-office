@@ -167,7 +167,7 @@ export class HomePage extends Feature {
      * ainda não há operações (1ª execução).
      */
     async renderAtividades(): Promise<string> {
-        const lista = await Atividades.listar();
+        const lista = (await Atividades.listar()).slice(0, 5);
         if (lista.length === 0) return '';
         return `
             <div>
@@ -181,9 +181,13 @@ export class HomePage extends Feature {
                             <span class="atividade-status ${a.ok ? 'ok' : 'erro'}">
                                 <i data-lucide="${a.ok ? 'circle-check' : 'circle-x'}"></i>
                             </span>
-                            <span class="atividade-titulo">${escapeHtml(Atividades.titulo(a))}</span>
-                            <span class="atividade-resumo${a.ok ? '' : ' erro'}">${escapeHtml(a.resumo)}</span>
-                            <span class="atividade-quando">${Atividades.quando(a)}</span>
+                            <div class="atividade-corpo">
+                                <div class="atividade-linha">
+                                    <span class="atividade-titulo">${escapeHtml(Atividades.titulo(a))}</span>
+                                    <span class="atividade-resumo${a.ok ? '' : ' erro'}">${escapeHtml(a.resumo)}</span>
+                                </div>
+                                <span class="atividade-quando">${Atividades.quando(a)}</span>
+                            </div>
                         </li>
                     `).join('')}
                 </ul>

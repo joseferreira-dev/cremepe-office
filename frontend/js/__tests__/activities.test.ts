@@ -180,19 +180,19 @@ describe('Atividades (ativas recentes)', () => {
 
         it('"há N min" para menos de1h', () => {
             expect(Atividades.quando({ ...base, quando: Date.now() - 120_000 }))
-                .toBe('há2 min');
+                .toBe('há 2 min');
             expect(Atividades.quando({ ...base, quando: Date.now() - 3_600_000 + 60_000 }))
-                .toBe('há59 min');
+                .toBe('há 59 min');
         });
 
         it('"há N h" para menos de24h', () => {
             expect(Atividades.quando({ ...base, quando: Date.now() - 7_200_000 }))
-                .toBe('há2 h');
+                .toBe('há 2 h');
         });
 
         it('"há N d" para24h ou mais', () => {
             expect(Atividades.quando({ ...base, quando: Date.now() - 172_800_000 }))
-                .toBe('há2 d');
+                .toBe('há 2 d');
         });
 
         it('data no futuro vira "agora" (não mostra negativo)', () => {

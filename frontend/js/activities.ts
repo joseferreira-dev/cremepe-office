@@ -64,14 +64,14 @@ export const Atividades = {
         return HOME_META[`${a.page}/${a.feature}`]?.title || 'Operação';
     },
 
-    /** Tempo relativo em português: "agora", "há3 min", "há2 h", "há4 d". */
+    /** Tempo relativo em português: "agora", "há 3 min", "há 2 h", "há 4 d". */
     quando(a: Atividade): string {
         const s = Math.max(0, Math.round((Date.now() - a.quando) / 1000));
         if (s < 60) return 'agora';
         const min = Math.round(s / 60);
-        if (min < 60) return `há${min} min`;
+        if (min < 60) return `há ${min} min`;
         const h = Math.round(min / 60);
-        if (h < 24) return `há${h} h`;
-        return `há${Math.round(h / 24)} d`;
+        if (h < 24) return `há ${h} h`;
+        return `há ${Math.round(h / 24)} d`;
     },
 };

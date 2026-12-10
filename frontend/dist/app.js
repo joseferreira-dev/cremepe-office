@@ -114,15 +114,15 @@ var Atividades = {
   titulo(a) {
     return HOME_META[`${a.page}/${a.feature}`]?.title || "Opera\xE7\xE3o";
   },
-  /** Tempo relativo em português: "agora", "há3 min", "há2 h", "há4 d". */
+  /** Tempo relativo em português: "agora", "há 3 min", "há 2 h", "há 4 d". */
   quando(a) {
     const s = Math.max(0, Math.round((Date.now() - a.quando) / 1e3));
     if (s < 60) return "agora";
     const min = Math.round(s / 60);
-    if (min < 60) return `h\xE1${min} min`;
+    if (min < 60) return `h\xE1 ${min} min`;
     const h = Math.round(min / 60);
-    if (h < 24) return `h\xE1${h} h`;
-    return `h\xE1${Math.round(h / 24)} d`;
+    if (h < 24) return `h\xE1 ${h} h`;
+    return `h\xE1 ${Math.round(h / 24)} d`;
   }
 };
 
@@ -7602,7 +7602,7 @@ var HomePage = class extends Feature {
    * ainda não há operações (1ª execução).
    */
   async renderAtividades() {
-    const lista = await Atividades.listar();
+    const lista = (await Atividades.listar()).slice(0, 5);
     if (lista.length === 0) return "";
     return `
             <div>
@@ -7616,9 +7616,13 @@ var HomePage = class extends Feature {
                             <span class="atividade-status ${a.ok ? "ok" : "erro"}">
                                 <i data-lucide="${a.ok ? "circle-check" : "circle-x"}"></i>
                             </span>
-                            <span class="atividade-titulo">${escapeHtml(Atividades.titulo(a))}</span>
-                            <span class="atividade-resumo${a.ok ? "" : " erro"}">${escapeHtml(a.resumo)}</span>
-                            <span class="atividade-quando">${Atividades.quando(a)}</span>
+                            <div class="atividade-corpo">
+                                <div class="atividade-linha">
+                                    <span class="atividade-titulo">${escapeHtml(Atividades.titulo(a))}</span>
+                                    <span class="atividade-resumo${a.ok ? "" : " erro"}">${escapeHtml(a.resumo)}</span>
+                                </div>
+                                <span class="atividade-quando">${Atividades.quando(a)}</span>
+                            </div>
                         </li>
                     `).join("")}
                 </ul>
