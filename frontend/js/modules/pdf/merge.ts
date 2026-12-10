@@ -81,12 +81,6 @@ export class PDFMergeFeature extends Feature {
         });
         document.getElementById('btn-pdf-merge')!.addEventListener('click', () => this.mergePDFs());
         document.getElementById('btn-pdf-merge-preview')!.addEventListener('click', () => this.previewOrder());
-
-        // Adicionar atalho para arrastar e soltar na lista
-        const list = document.getElementById('pdf-merge-list')!;
-        list.addEventListener('dragover', (e) => this.handleDragOver(e));
-        list.addEventListener('drop', (e) => this.handleDrop(e));
-        list.addEventListener('dragend', () => this.draggedIndex = null);
     }
 
     async addPDFs() {
@@ -174,7 +168,7 @@ export class PDFMergeFeature extends Feature {
         this.files.forEach((file: any, index: number) => {
             const thumbSrc = file.thumbnail || 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="120" height="160" viewBox="0 0 120 160"%3E%3Crect width="120" height="160" fill="%23f0f0f0"/%3E%3Ctext x="60" y="80" font-family="Arial" font-size="14" fill="%23999" text-anchor="middle"%3EPDF%3C/text%3E%3C/svg%3E';
             html += `
-                <div class="pdf-item" draggable="true" tabindex="0" data-index="${index}" style="display:inline-block; margin:6px; padding:4px; border:1px solid #dee2e6; border-radius:6px; background:white; cursor:grab; width:120px; text-align:center; vertical-align:top;">
+                <div class="pdf-item" draggable="true" tabindex="0" data-index="${index}" style="display:inline-block; margin:6px; padding:4px; border-radius:6px; background:white; cursor:grab; width:120px; text-align:center; vertical-align:top;">
                     <img src="${thumbSrc}" alt="${escapeHtml(file.name)}" style="width:100%; height:auto; border-radius:4px;">
                     <div style="font-size:11px; margin-top:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:110px;" title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</div>
                     <button class="btn btn-sm btn-outline-danger" style="margin-top:4px; padding:1px 6px; font-size:10px;" data-remove="${index}">✕</button>
@@ -184,13 +178,22 @@ export class PDFMergeFeature extends Feature {
         html += `</div>`;
         list.innerHTML = html;
 
-        // Adicionar eventos de drag
-        // <HTMLElement>: Element nao tem ElementEventMap com 'keydown',
-        // e o handler precisa de KeyboardEvent (altKey/key).
+        // Eventos de drag por ITEM (mesmo padrão da Home: feedback
+        // visual em dragstart/dragover/dragleave/dragend)
         list.querySelectorAll<HTMLElement>('.pdf-item').forEach(item => {
-            item.addEventListener('dragstart', (e) => this.handleDragStart(e));
-            item.addEventListener('dragover', (e) => e.preventDefault());
-            item.addEventListener('dragenter', (e) => e.preventDefault());
+            item.addEventListener('dragstart', (e) => this.handleDragStart(e, item));
+            item.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                e.dataTransfer!.dropEffect = 'move';
+                item.classList.add('drag-over');
+            });
+            item.addEventListener('dragleave', () => item.classList.remove('drag-over'));
+            item.addEventListener('drop', (e) => this.handleDrop(e, item));
+            item.addEventListener('dragend', () => {
+                item.classList.remove('dragging');
+                list.querySelectorAll('.pdf-item.drag-over')
+                    .forEach(el => el.classList.remove('drag-over'));
+            });
             // Reordenação por teclado (a11y): o drag&drop exige mouse.
             item.addEventListener('keydown', (e) => this.moverPorTeclado(e, item));
         });
@@ -213,28 +216,20 @@ export class PDFMergeFeature extends Feature {
         this.log(`PDF removido da lista.`);
     }
 
-    // Drag and Drop handlers
-    handleDragStart(e: any) {
-        const item = e.target.closest('.pdf-item')!;
-        if (!item) return;
-        const index = parseInt(item.dataset.index);
+    // Drag and Drop handlers (mesmo padrão da Home)
+    handleDragStart(e: any, item: HTMLElement) {
+        const index = parseInt(item.dataset.index || '', 10);
         this.draggedIndex = index;
-        e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('text/plain', index);
-        // Adicionar classe para feedback visual
-        this.setTimeout(() => item.classList.add('dragging'), 0);
+        e.dataTransfer!.effectAllowed = 'move';
+        e.dataTransfer!.setData('text/plain', String(index));
+        item.classList.add('dragging');
     }
 
-    handleDragOver(e: any) {
+    handleDrop(e: any, item: HTMLElement) {
         e.preventDefault();
-        e.dataTransfer.dropEffect = 'move';
-    }
-
-    handleDrop(e: any) {
-        e.preventDefault();
-        const target = e.target.closest('.pdf-item')!;
-        if (!target) return;
-        const targetIndex = parseInt(target.dataset.index);
+        item.classList.remove('drag-over');
+        const targetIndex = parseInt(item.dataset.index || '', 10);
+        if (Number.isNaN(targetIndex)) return;
         if (this.draggedIndex === null || this.draggedIndex === targetIndex) return;
 
         // Reordenar array

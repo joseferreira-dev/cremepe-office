@@ -489,6 +489,19 @@
     .pdf-item:focus-visible {
         @apply ring-2 ring-brand-600;
     }
+    .pdf-item {
+        @apply border border-zinc-300;
+    }
+
+    /* Feedback visual do drag&drop — mesmo padrão da Home */
+    .pdf-item.dragging {
+        @apply scale-95 opacity-50;
+    }
+    .pdf-item.drag-over {
+        /* estado de alvo do drag: borda tracejada na cor da marca
+           (mesmo padrão do .quick-card.drag-over .card da Home) */
+        @apply border-2 border-dashed border-brand-600;
+    }
 
     /* ---- Home ---- */
     /* Estado vazio da grade de favoritos. O <i> vira <svg> inline e
