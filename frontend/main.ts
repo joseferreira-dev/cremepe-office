@@ -80,6 +80,9 @@ function createMainWindow(): void {
         height: 900,
         minWidth: 1000,
         minHeight: 600,
+        // Menu oculto: some da barra de título, aparece com Alt
+        // (mantém acesso a DevTools/zoom sem poluir a UI).
+        autoHideMenuBar: true,
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
             contextIsolation: true,
