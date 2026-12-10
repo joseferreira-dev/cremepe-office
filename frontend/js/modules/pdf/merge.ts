@@ -99,10 +99,15 @@ export class PDFMergeFeature extends Feature {
                         thumbnail: null // será carregado depois
                     });
                 }
-                // Carregar thumbnails em lote
-                await this.loadThumbnails();
+                // Lista aparece IMEDIATAMENTE com placeholders (o
+                // updateList já tem fallback SVG para thumbnail null).
                 this.updateList();
                 this.log(`${this.files.length} PDF(s) adicionados.`);
+                // Loading visível enquanto as miniaturas renderizam
+                this.setThumbnailsLoading(true);
+                await this.loadThumbnails();
+                this.updateList();          // re-render com miniaturas reais
+                this.setThumbnailsLoading(false);
             }
         }
     }
@@ -129,6 +134,31 @@ export class PDFMergeFeature extends Feature {
                     file.thumbnail = null;
                 }
             }
+        }
+    }
+
+    /**
+     * Mostra/esconde o indicador de carregamento das miniaturas.
+     * Elemento separado da lista (o updateList re-renderiza o innerHTML
+     * e destruiria um loader dentro dele).
+     */
+    setThumbnailsLoading(on: boolean) {
+        let el = document.getElementById('pdf-merge-loading');
+        if (on) {
+            if (el) return;
+            el = document.createElement('div');
+            el.id = 'pdf-merge-loading';
+            el.className = 'flex items-center justify-center gap-2 py-2 text-sm text-zinc-500';
+            el.innerHTML = `
+                <svg class="h-4 w-4 animate-spin text-brand-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                </svg>
+                <span>Carregando miniaturas...</span>`;
+            const list = document.getElementById('pdf-merge-list');
+            list?.parentNode?.insertBefore(el, list.nextSibling);
+        } else {
+            el?.remove();
         }
     }
 
