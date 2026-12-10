@@ -5,6 +5,7 @@ import { HomePage } from './modules/home.js';
 import { PDFModule } from './modules/pdf/index.js';
 import { WordModule } from './modules/word/index.js';
 import { Contexto } from './contexto.js';
+import { FileUtils } from './modules/file/utils.js';
 import { initGlobalSearch } from './search.js';
 import { initUndo } from './undo.js';
 import { aviso } from './toast.js';
@@ -17,6 +18,9 @@ if (window.pdfjsLib) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    // Drag & drop de arquivos nos inputs (global, uma vez só)
+    FileUtils.initDragDrop();
+
     // Cada página/módulo é uma classe com construtor (container) e
     // render(); HomePage e os DomainModule compartilham o contrato.
     type PageClass = new (container: HTMLElement) => any;

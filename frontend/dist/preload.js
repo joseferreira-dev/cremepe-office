@@ -20,6 +20,8 @@ import_electron.contextBridge.exposeInMainWorld("electronAPI", {
   // Diálogos
   showOpenDialog: (options) => import_electron.ipcRenderer.invoke("dialog:open", options),
   showSaveDialog: (options) => import_electron.ipcRenderer.invoke("dialog:save", options),
+  // Drag & drop: caminho real de um File solto no renderer
+  getPathForFile: (file) => import_electron.webUtils.getPathForFile(file),
   // ========== API do electron-store ==========
   storeGet: (key) => import_electron.ipcRenderer.invoke("store:get", key),
   storeSet: (key, value) => import_electron.ipcRenderer.invoke("store:set", key, value),

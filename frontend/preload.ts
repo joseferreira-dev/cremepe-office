@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type {
     OpenDialogOptions,
     OpenDialogReturnValue,
@@ -27,6 +27,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
         ipcRenderer.invoke('dialog:open', options),
     showSaveDialog: (options: SaveDialogOptions): Promise<SaveDialogReturnValue> =>
         ipcRenderer.invoke('dialog:save', options),
+
+    // Drag & drop: caminho real de um File solto no renderer
+    getPathForFile: (file: File): string => webUtils.getPathForFile(file),
 
     // ========== API do electron-store ==========
     storeGet: (key: string): Promise<unknown> => ipcRenderer.invoke('store:get', key),

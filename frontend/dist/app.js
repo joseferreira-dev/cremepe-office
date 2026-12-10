@@ -558,6 +558,58 @@ var DomainModule = class {
 var FileUtils = {
   _dialogOpen: false,
   // impede múltiplas aberturas simultâneas
+  _dropInit: false,
+  /**
+   * Drag & drop de arquivos do SO nos inputs de caminho.
+   *
+   * Um listener GLOBAL no document detecta drop em qualquer
+   * input.form-control dentro de .input-group — funciona para as
+   * ~30 features sem tocar em nenhuma. O File solto vira o caminho
+   * real (webUtils.getPathForFile) e dispara 'change' (mesmo
+   * caminho do diálogo nativo).
+   */
+  initDragDrop() {
+    if (this._dropInit) return;
+    this._dropInit = true;
+    const acharInput = (alvo) => {
+      const el = alvo;
+      if (!el) return null;
+      const input = el.closest?.(".input-group")?.querySelector("input.form-control") ?? (el.matches?.("input.form-control") ? el : null);
+      return input;
+    };
+    document.addEventListener("dragover", (e) => {
+      if (acharInput(e.target)) e.preventDefault();
+    });
+    document.addEventListener("drop", (e) => {
+      if (acharInput(e.target)) e.preventDefault();
+    });
+    document.addEventListener("dragenter", (e) => {
+      const input = acharInput(e.target);
+      if (input) input.closest(".input-group")?.classList.add("drag-over");
+    });
+    document.addEventListener("dragleave", (e) => {
+      const input = acharInput(e.target);
+      if (input) input.closest(".input-group")?.classList.remove("drag-over");
+    });
+    document.addEventListener("drop", (e) => {
+      const input = acharInput(e.target);
+      if (!input) return;
+      input.closest(".input-group")?.classList.remove("drag-over");
+      const files = e.dataTransfer?.files;
+      if (!files || files.length === 0) return;
+      const caminhos = [];
+      for (let i = 0; i < files.length; i++) {
+        try {
+          const p = window.electronAPI?.getPathForFile?.(files[i]);
+          if (p) caminhos.push(p);
+        } catch {
+        }
+      }
+      if (caminhos.length === 0) return;
+      input.value = caminhos.join(", ");
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  },
   /**
    * Abre o diálogo de PASTA e preenche o input.
    *
@@ -8073,6 +8125,7 @@ if (window.pdfjsLib) {
   window.pdfjsLib.GlobalWorkerOptions.workerSrc = "vendor/pdf.worker.min.js";
 }
 document.addEventListener("DOMContentLoaded", () => {
+  FileUtils.initDragDrop();
   const pages = {
     home: HomePage,
     files: FileModule,

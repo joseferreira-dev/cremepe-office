@@ -132,6 +132,11 @@
     .input-group .btn {
         @apply shrink-0 whitespace-nowrap;
     }
+    /* Drag & drop de arquivo do SO: destaca o grupo enquanto o
+       arquivo paira em cima (o drop preenche o input e dispara change). */
+    .input-group.drag-over .form-control {
+        @apply border-2 border-dashed border-brand-600 bg-brand-50;
+    }
 
     /* ---- Cartões ---- */
     .card {

@@ -13,6 +13,7 @@ interface ElectronAPI {
     receive(channel: string, func: (...args: unknown[]) => void): void;
     showOpenDialog(options: OpenDialogOptions): Promise<OpenDialogReturnValue>;
     showSaveDialog(options: SaveDialogOptions): Promise<SaveDialogReturnValue>;
+    getPathForFile(file: File): string;
     storeGet(key: string): Promise<unknown>;
     storeSet(key: string, value: unknown): Promise<boolean>;
     storeDelete(key: string): Promise<boolean>;
